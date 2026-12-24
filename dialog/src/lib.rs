@@ -13,14 +13,18 @@
 //! let pixels = dialog.render(); // copy into the window
 //! ```
 
-mod draw;
+mod message;
 
-use draw::{Canvas, Fonts, Part, Rect, ScrollBar, BAR, DARK, FACE, HILITE, LIGHT};
+pub use message::{Answer, MessageBox};
+
+use ruztpi_ui::{
+    draw::{button, Canvas, Fonts, Rect, DARK, FACE, HILITE, LIGHT, SHADOW},
+    tr, Part, ScrollBar, BAR,
+};
 use std::{
     ffi::OsString,
     fs,
     path::{Path, PathBuf},
-    sync::OnceLock,
 };
 
 pub const WIDTH: i32 = 426;
@@ -39,18 +43,6 @@ const ROWS: usize = ((LIST.h - 4) / ROW) as usize;
 const ASK: Rect = Rect { x: 53, y: 88, w: 320, h: 104 };
 const YES: Rect = Rect { x: 125, y: 156, w: 80, h: 24 };
 const NO: Rect = Rect { x: 221, y: 156, w: 80, h: 24 };
-
-/// Indonesian, or English when the locale says so.
-fn tr(id: &'static str, en: &'static str) -> &'static str {
-    static EN: OnceLock<bool> = OnceLock::new();
-    let english = *EN.get_or_init(|| {
-        ["LC_ALL", "LC_MESSAGES", "LANG"]
-            .iter()
-            .find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
-            .is_some_and(|v| v.starts_with("en"))
-    });
-    if english { en } else { id }
-}
 
 /// The picture in front of a file name.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -457,6 +449,7 @@ impl FileDialog {
     fn scroll_bar(&self) -> Option<ScrollBar> {
         (self.entries.len() > ROWS).then(|| ScrollBar {
             rect: Rect::new(LIST.x + LIST.w - 2 - BAR, LIST.y + 2, BAR, LIST.h - 4),
+            vertical: true,
             total: self.entries.len() as i32,
             page: ROWS as i32,
             pos: self.top as i32,
@@ -544,7 +537,7 @@ impl FileDialog {
         // The end of a long path says more than its start.
         let path = f.tail(&self.dir.to_string_lossy(), PATH.w - 12);
         f.text(c, PATH.x + 6, PATH.y + 4, &path, DARK);
-        c.button(UP, held == Some(UP));
+        button(c, f, UP, "", held == Some(UP));
         let push = i32::from(held == Some(UP));
         for i in 0..5 {
             c.fill(Rect::new(UP.x + 11 - i + push, UP.y + 6 + i + push, 1 + 2 * i, 1), DARK);
@@ -556,9 +549,9 @@ impl FileDialog {
         for (row, entry) in self.entries.iter().enumerate().skip(self.top).take(ROWS) {
             let y = LIST.y + 2 + (row - self.top) as i32 * ROW;
             if entry.dir {
-                c.art(LIST.x + 5, y + 3, &ruztpi_icons::FOLDER);
+                c.art(LIST.x + 5, y + 3, &ruztpi_icons::FOLDER, ruztpi_icons::color);
             } else {
-                c.art(LIST.x + 5, y, self.icon.art());
+                c.art(LIST.x + 5, y, self.icon.art(), ruztpi_icons::color);
             }
             let size = if entry.dir { String::new() } else { human(entry.size) };
             let size_width = f.width(&size);
@@ -570,7 +563,7 @@ impl FileDialog {
                 c.focus(r, 0xffff00);
             }
             f.text(c, LIST.x + 26, y + 1, &name, if on { LIGHT } else { DARK });
-            f.text(c, LIST.x + 2 + width - 6 - size_width, y + 1, &size, draw::SHADOW);
+            f.text(c, LIST.x + 2 + width - 6 - size_width, y + 1, &size, SHADOW);
         }
         if let Some(bar) = bar {
             bar.draw(c, self.bar.map(|b| b.0));
@@ -599,8 +592,7 @@ impl FileDialog {
         }
         let ok = if self.save { tr("Simpan", "Save") } else { tr("Buka", "Open") };
         for (r, label) in [(OK, ok), (CANCEL, tr("Batal", "Cancel"))] {
-            c.button(r, held == Some(r));
-            f.label(c, r, label, held == Some(r));
+            button(c, f, r, label, held == Some(r));
         }
 
         if let Some(path) = &self.replace {
@@ -613,8 +605,7 @@ impl FileDialog {
             f.text(c, ASK.x + 12, ASK.y + 28, &name, DARK);
             f.text(c, ASK.x + 12, ASK.y + 44, tr("sudah ada. Ganti isinya?", "already exists. Replace it?"), DARK);
             for (r, label) in [(YES, tr("Ya", "Yes")), (NO, tr("Tidak", "No"))] {
-                c.button(r, held == Some(r));
-                f.label(c, r, label, held == Some(r));
+                button(c, f, r, label, held == Some(r));
             }
         }
     }

@@ -10,7 +10,7 @@ tombol X11 serta posisi mouse, sehingga aplikasi mana pun bisa menampilkannya.
 
 ```toml
 [dependencies]
-ruztpi-dialog = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.1.0" }
+ruztpi-dialog = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.2.0" }
 ```
 
 ```rust
@@ -30,13 +30,22 @@ bila kolom nama kosong, juga Alt+Atas), Tab (ambil pilihan), Ctrl+H (berkas ters
 
 Perlu font DejaVu Sans (`apk add font-dejavu`).
 
+Kotak pesan, pertanyaan ya/tidak, "Simpan perubahan?", dan Tentang memakai `MessageBox` dari crate
+yang sama, dengan pola yang sama: `key`, `press`, `release`, lalu `render` ke jendela berukuran `size()`.
+
+## ruztpi-ui
+
+Tema (warna dan bingkai klasik), font, tombol, scrollbar, serta menu bar, toolbar, dan bilah status.
+Aplikasi menjelaskan menunya lewat `Layout` dan menyatakan perintah mana yang aktif lewat `State`.
+Tab belum ada di sini.
+
 ## ruztpi-icons
 
 Ikon 16x16 yang digambar langsung sebagai teks (satu karakter satu piksel): folder, gambar, dokumen, arsip,
 dan tombol toolbar. Tanpa berkas gambar dan tanpa dependensi.
 
 ```toml
-ruztpi-icons = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.1.0" }
+ruztpi-icons = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.2.0" }
 ```
 
 Gambar dengan memberi warna tiap karakter lewat `ruztpi_icons::color`; spasi transparan.
