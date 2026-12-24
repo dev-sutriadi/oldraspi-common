@@ -10,7 +10,7 @@ tombol X11 serta posisi mouse, sehingga aplikasi mana pun bisa menampilkannya.
 
 ```toml
 [dependencies]
-ruztpi-dialog = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.3.0" }
+ruztpi-dialog = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.4.0" }
 ```
 
 ```rust
@@ -39,9 +39,9 @@ yang sama, dengan pola yang sama: `key`, `press`, `release`, lalu `render` ke je
 
 ## ruztpi-ui
 
-Tema (warna dan bingkai klasik), font, tombol, scrollbar, serta menu bar, toolbar, dan bilah status.
+Tema (warna dan bingkai klasik), font, tombol, scrollbar, tab, serta menu bar, toolbar, dan bilah status.
 Aplikasi menjelaskan menunya lewat `Layout` dan menyatakan perintah mana yang aktif lewat `State`.
-Tab belum ada di sini.
+`Tabs` menggambar deretan tab dokumen (mengecil bila tidak muat) dan `at(x, y)` memberi tab yang diklik.
 
 ## ruztpi-icons
 
@@ -49,7 +49,7 @@ Ikon 16x16 yang digambar langsung sebagai teks (satu karakter satu piksel): fold
 dan tombol toolbar. Tanpa berkas gambar dan tanpa dependensi.
 
 ```toml
-ruztpi-icons = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.3.0" }
+ruztpi-icons = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.4.0" }
 ```
 
 Gambar dengan memberi warna tiap karakter lewat `ruztpi_icons::color`; spasi transparan.

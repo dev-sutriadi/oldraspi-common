@@ -4,9 +4,11 @@
 pub mod chrome;
 pub mod draw;
 pub mod scroll;
+pub mod tabs;
 
 pub use chrome::{Chrome, Hit, Item, Layout, Menu, State, MENU_H, STATUS_H, TOOL_H};
 pub use scroll::{Part, ScrollBar, BAR};
+pub use tabs::{Tabs, TABS_H};
 
 /// Indonesian, or English when the locale says so.
 pub fn tr(id: &'static str, en: &'static str) -> &'static str {

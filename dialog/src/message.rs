@@ -57,6 +57,11 @@ impl MessageBox {
         Self::new(title, text, &[Answer::Yes, Answer::No], None)
     }
 
+    /// A question with yes, no and cancel.
+    pub fn ask(title: &str, text: &str) -> Self {
+        Self::new(title, text, &[Answer::Yes, Answer::No, Answer::Cancel], None)
+    }
+
     /// Asked before unsaved work in `name` is lost: Yes saves, No discards.
     pub fn save_changes(name: &str) -> Self {
         let text = format!("{} {name}?", tr("Simpan perubahan pada", "Save the changes to"));
