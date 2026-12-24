@@ -1,8 +1,8 @@
 //! Message, question, "save changes?" and About boxes.
 
+use ruztpi_text::{fill, t};
 use ruztpi_ui::{
     draw::{button, Canvas, Fonts, Rect, DARK, FACE},
-    tr,
 };
 
 /// The button that closed a box.
@@ -64,8 +64,8 @@ impl MessageBox {
 
     /// Asked before unsaved work in `name` is lost: Yes saves, No discards.
     pub fn save_changes(name: &str) -> Self {
-        let text = format!("{} {name}?", tr("Simpan perubahan pada", "Save the changes to"));
-        let title = tr("Simpan perubahan?", "Save changes?");
+        let text = fill(t("dialog.save_changes"), &[name]);
+        let title = t("dialog.save_changes_title");
         Self::new(title, &text, &[Answer::Yes, Answer::No, Answer::Cancel], None)
     }
 
@@ -147,10 +147,10 @@ impl MessageBox {
         }
         for (i, answer) in self.buttons.iter().enumerate() {
             let label = match answer {
-                Answer::Ok => "OK",
-                Answer::Yes => tr("Ya", "Yes"),
-                Answer::No => tr("Tidak", "No"),
-                Answer::Cancel => tr("Batal", "Cancel"),
+                Answer::Ok => t("button.ok"),
+                Answer::Yes => t("button.yes"),
+                Answer::No => t("button.no"),
+                Answer::Cancel => t("button.cancel"),
             };
             let r = self.rect(i);
             button(&mut self.canvas, &mut self.fonts, r, label, self.held == Some(i));

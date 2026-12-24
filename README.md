@@ -10,7 +10,7 @@ tombol X11 serta posisi mouse, sehingga aplikasi mana pun bisa menampilkannya.
 
 ```toml
 [dependencies]
-ruztpi-dialog = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.4.0" }
+ruztpi-dialog = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.5.0" }
 ```
 
 ```rust
@@ -43,13 +43,32 @@ Tema (warna dan bingkai klasik), font, tombol, scrollbar, tab, serta menu bar, t
 Aplikasi menjelaskan menunya lewat `Layout` dan menyatakan perintah mana yang aktif lewat `State`.
 `Tabs` menggambar deretan tab dokumen (mengecil bila tidak muat) dan `at(x, y)` memberi tab yang diklik.
 
+## ruztpi-text
+
+Daftar istilah bersama (Berkas, Sunting, Tampilan, Bantuan, tombol, label), disimpan sebagai teks
+di `text/lang/id.txt` (bawaan) dan `text/lang/en.txt`. Bahasanya mengikuti `LC_ALL`, `LC_MESSAGES`,
+atau `LANG`. Tanpa dependensi.
+
+```rust
+use ruztpi_text::{fill, t, Catalog};
+
+t("menu.file");                              // "&Berkas" (& = huruf pintas; buang dengan plain())
+fill(t("help.about"), &["rfm"]);             // "Tentang rfm"
+
+// Teks khusus aplikasi, format sama; kunci yang tidak ada dicari di daftar bersama.
+static TEXT: Catalog = Catalog::new(&[("id", include_str!("../lang/id.txt")), ("en", include_str!("../lang/en.txt"))]);
+TEXT.t("status.copied");
+```
+
+Menambah bahasa: salin `en.txt` menjadi `<kode>.txt`, terjemahkan, lalu daftarkan di `COMMON`.
+
 ## ruztpi-icons
 
 Ikon 16x16 yang digambar langsung sebagai teks (satu karakter satu piksel): folder, gambar, dokumen, arsip,
 dan tombol toolbar. Tanpa berkas gambar dan tanpa dependensi.
 
 ```toml
-ruztpi-icons = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.4.0" }
+ruztpi-icons = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.5.0" }
 ```
 
 Gambar dengan memberi warna tiap karakter lewat `ruztpi_icons::color`; spasi transparan.

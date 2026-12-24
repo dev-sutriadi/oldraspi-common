@@ -1,0 +1,130 @@
+# Shared Ruztpi terms, English. Format: key = text
+# Judul menu (& menandai huruf pintas Alt)
+menu.file = &File
+menu.edit = &Edit
+menu.view = &View
+menu.search = &Search
+menu.go = &Go
+menu.image = &Image
+menu.language = &Language
+menu.tools = &Tools
+menu.help = &Help
+
+# Berkas
+file.new = New
+file.new_file = New File
+file.new_folder = New Folder
+file.open = Open
+file.open_with = Open With
+file.reload = Reload
+file.save = Save
+file.save_as = Save As
+file.print = Print
+file.rename = Rename
+file.properties = Properties
+file.close = Close
+file.quit = Exit
+
+# Sunting
+edit.undo = Undo
+edit.redo = Redo
+edit.cut = Cut
+edit.copy = Copy
+edit.paste = Paste
+edit.delete = Delete
+edit.delete_permanently = Delete Permanently
+edit.select_all = Select All
+edit.invert_selection = Invert Selection
+edit.clear_selection = Clear Selection
+edit.find = Find
+edit.find_next = Find Next
+edit.find_previous = Find Previous
+edit.replace = Replace
+
+# Tampilan
+view.zoom_in = Zoom In
+view.zoom_out = Zoom Out
+view.actual_size = Actual Size
+view.toolbar = Toolbar
+view.status_bar = Status Bar
+view.full_screen = Full Screen
+view.refresh = Refresh
+view.show_hidden = Show Hidden Files
+view.sort_name = Sort by Name
+view.sort_size = Sort by Size
+view.sort_type = Sort by Type
+view.sort_date = Sort by Date
+
+# Pergi
+go.back = Back
+go.forward = Forward
+go.up = Up One Level
+go.to = Go To
+
+# Bantuan
+help.shortcuts = Keyboard Shortcuts
+help.about = About {0}
+
+# Arsip dan tempat sampah
+archive.create = Create Archive
+archive.extract = Extract
+trash.name = Trash
+trash.open = Open Trash
+trash.empty = Empty Trash
+trash.restore = Restore from Trash
+
+# Tombol
+button.ok = OK
+button.cancel = Cancel
+button.yes = Yes
+button.no = No
+button.close = Close
+button.open = Open
+button.save = Save
+button.choose = Choose
+button.replace = Replace
+button.skip = Skip
+button.keep_both = Keep Both
+button.apply_to_all = Apply to all
+
+# Label dan kolom
+label.address = Address
+label.all_folders = All Folders
+label.name = Name
+label.size = Size
+label.type = Type
+label.modified = Modified
+label.location = Location
+label.permissions = Permissions
+label.owner = Owner
+label.destination = Destination folder
+label.new_name = New name
+label.file_name = File name
+label.folder_name = Folder name
+label.archive_name = Archive name
+label.file_type = File type
+label.look_in = Look in
+label.save_in = Save in
+label.all_files = All files
+
+# Jenis berkas
+type.folder = File Folder
+type.file = {0} File
+type.archive = {0} Archive
+
+# Kotak dialog
+dialog.choose_folder = Choose folder
+dialog.save_changes_title = Save changes?
+dialog.save_changes = Save the changes to {0}?
+dialog.replace_title = Replace file?
+dialog.replace = already exists. Replace it?
+dialog.confirm_replace = Confirm File Replace
+dialog.delete_title = Permanent deletion
+dialog.files_selected = {0} files selected
+
+# Pesan galat
+error.folder_open = The folder cannot be opened
+error.folder_missing = Folder not found
+error.file_missing = File not found
+error.destination_missing = No such folder
+error.not_regular = That name is not a regular file

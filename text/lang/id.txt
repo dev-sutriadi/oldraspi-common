@@ -1,0 +1,130 @@
+# Daftar istilah bersama Ruztpi (bahasa Indonesia, bawaan). Format: kunci = teks
+# Judul menu (& menandai huruf pintas Alt)
+menu.file = &Berkas
+menu.edit = &Sunting
+menu.view = &Tampilan
+menu.search = &Cari
+menu.go = Per&gi
+menu.image = &Gambar
+menu.language = Ba&hasa
+menu.tools = &Alat
+menu.help = Ba&ntuan
+
+# Berkas
+file.new = Baru
+file.new_file = Berkas baru
+file.new_folder = Folder baru
+file.open = Buka
+file.open_with = Buka dengan
+file.reload = Muat ulang
+file.save = Simpan
+file.save_as = Simpan sebagai
+file.print = Cetak
+file.rename = Ganti nama
+file.properties = Properti
+file.close = Tutup
+file.quit = Keluar
+
+# Sunting
+edit.undo = Batalkan
+edit.redo = Ulangi
+edit.cut = Potong
+edit.copy = Salin
+edit.paste = Tempel
+edit.delete = Hapus
+edit.delete_permanently = Hapus permanen
+edit.select_all = Pilih semua
+edit.invert_selection = Balikkan pilihan
+edit.clear_selection = Batalkan pilihan
+edit.find = Cari
+edit.find_next = Cari berikutnya
+edit.find_previous = Cari sebelumnya
+edit.replace = Ganti
+
+# Tampilan
+view.zoom_in = Perbesar
+view.zoom_out = Perkecil
+view.actual_size = Ukuran sebenarnya
+view.toolbar = Bilah alat
+view.status_bar = Bilah status
+view.full_screen = Layar penuh
+view.refresh = Segarkan
+view.show_hidden = Tampilkan berkas tersembunyi
+view.sort_name = Urutkan menurut nama
+view.sort_size = Urutkan menurut ukuran
+view.sort_type = Urutkan menurut jenis
+view.sort_date = Urutkan menurut tanggal
+
+# Pergi
+go.back = Kembali
+go.forward = Maju
+go.up = Naik satu tingkat
+go.to = Pergi ke
+
+# Bantuan
+help.shortcuts = Pintasan keyboard
+help.about = Tentang {0}
+
+# Arsip dan tempat sampah
+archive.create = Buat arsip
+archive.extract = Ekstrak
+trash.name = Tempat sampah
+trash.open = Buka tempat sampah
+trash.empty = Kosongkan tempat sampah
+trash.restore = Pulihkan dari tempat sampah
+
+# Tombol
+button.ok = OK
+button.cancel = Batal
+button.yes = Ya
+button.no = Tidak
+button.close = Tutup
+button.open = Buka
+button.save = Simpan
+button.choose = Pilih
+button.replace = Ganti
+button.skip = Lewati
+button.keep_both = Simpan keduanya
+button.apply_to_all = Terapkan ke semua
+
+# Label dan kolom
+label.address = Alamat
+label.all_folders = Semua folder
+label.name = Nama
+label.size = Ukuran
+label.type = Jenis
+label.modified = Diubah
+label.location = Lokasi
+label.permissions = Izin
+label.owner = Pemilik
+label.destination = Folder tujuan
+label.new_name = Nama baru
+label.file_name = Nama berkas
+label.folder_name = Nama folder
+label.archive_name = Nama arsip
+label.file_type = Jenis berkas
+label.look_in = Cari di
+label.save_in = Simpan di
+label.all_files = Semua berkas
+
+# Jenis berkas
+type.folder = Folder berkas
+type.file = Berkas {0}
+type.archive = Arsip {0}
+
+# Kotak dialog
+dialog.choose_folder = Pilih folder
+dialog.save_changes_title = Simpan perubahan?
+dialog.save_changes = Simpan perubahan pada {0}?
+dialog.replace_title = Timpa berkas?
+dialog.replace = sudah ada. Ganti isinya?
+dialog.confirm_replace = Konfirmasi ganti berkas
+dialog.delete_title = Hapus permanen
+dialog.files_selected = {0} berkas dipilih
+
+# Pesan galat
+error.folder_open = Folder tidak dapat dibuka
+error.folder_missing = Folder tidak ditemukan
+error.file_missing = Berkas tidak ditemukan
+error.destination_missing = Folder tujuan tidak ada
+error.not_regular = Nama itu bukan berkas biasa

@@ -10,14 +10,8 @@ pub use chrome::{Chrome, Hit, Item, Layout, Menu, State, MENU_H, STATUS_H, TOOL_
 pub use scroll::{Part, ScrollBar, BAR};
 pub use tabs::{Tabs, TABS_H};
 
-/// Indonesian, or English when the locale says so.
+/// Indonesian, or English when the locale says so. New texts belong in a language file
+/// instead: see the `ruztpi-text` crate.
 pub fn tr(id: &'static str, en: &'static str) -> &'static str {
-    static EN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    let english = *EN.get_or_init(|| {
-        ["LC_ALL", "LC_MESSAGES", "LANG"]
-            .iter()
-            .find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
-            .is_some_and(|v| v.starts_with("en"))
-    });
-    if english { en } else { id }
+    if ruztpi_text::lang() == "en" { en } else { id }
 }

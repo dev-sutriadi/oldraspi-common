@@ -1,10 +1,11 @@
 [package]
 name = "ruztpi-dialog"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 license = "MIT"
 description = "The Open and Save As dialog shared by the Ruztpi applications"
 
 [dependencies]
+ruztpi-text = { path = "../text" }
 ruztpi-icons = { path = "../icons" }
 ruztpi-ui = { path = "../ui" }

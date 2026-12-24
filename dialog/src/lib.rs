@@ -17,9 +17,10 @@ mod message;
 
 pub use message::{Answer, MessageBox};
 
+use ruztpi_text::{fill, t};
 use ruztpi_ui::{
     draw::{button, Canvas, Fonts, Rect, DARK, FACE, HILITE, LIGHT, SHADOW},
-    tr, Part, ScrollBar, BAR,
+    Part, ScrollBar, BAR,
 };
 use std::{
     collections::BTreeSet,
@@ -222,11 +223,11 @@ impl FileDialog {
     /// Title for the window that holds the dialog.
     pub fn title(&self) -> &'static str {
         if self.folders {
-            tr("Pilih folder", "Choose folder")
+            t("dialog.choose_folder")
         } else if self.save {
-            tr("Simpan sebagai", "Save As")
+            t("file.save_as")
         } else {
-            tr("Buka", "Open")
+            t("file.open")
         }
     }
 
@@ -275,7 +276,7 @@ impl FileDialog {
     fn enter(&mut self, dir: &Path) -> bool {
         let dir = fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
         let Some(entries) = self.read(&dir) else {
-            self.error = Some(tr("Folder tidak dapat dibuka", "The folder cannot be opened"));
+            self.error = Some(t("error.folder_open"));
             return false;
         };
         self.entries = entries;
@@ -333,7 +334,7 @@ impl FileDialog {
         self.name = match self.marked.len() {
             0 => String::new(),
             1 => self.marked.first().map(|&i| self.entries[i].name.clone()).unwrap_or_default(),
-            n => format!("{n} {}", tr("berkas dipilih", "files selected")),
+            n => fill(t("dialog.files_selected"), &[&n.to_string()]),
         };
     }
 
@@ -379,7 +380,7 @@ impl FileDialog {
         if path.is_dir() {
             return self.finish(vec![path]);
         }
-        self.error = Some(tr("Folder tidak ditemukan", "Folder not found"));
+        self.error = Some(t("error.folder_missing"));
         Outcome::Stay
     }
 
@@ -434,7 +435,7 @@ impl FileDialog {
                     return self.finish(vec![path]);
                 }
             }
-            self.error = Some(tr("Berkas tidak ditemukan", "File not found"));
+            self.error = Some(t("error.file_missing"));
         } else {
             if !self.matches(&path) {
                 let mut name = path.file_name().unwrap_or_default().to_os_string();
@@ -442,9 +443,9 @@ impl FileDialog {
                 path.set_file_name(name);
             }
             if !path.parent().is_some_and(Path::is_dir) {
-                self.error = Some(tr("Folder tujuan tidak ada", "No such folder"));
+                self.error = Some(t("error.destination_missing"));
             } else if path.is_dir() || (path.exists() && !path.is_file()) {
-                self.error = Some(tr("Nama itu bukan berkas biasa", "That name is not a regular file"));
+                self.error = Some(t("error.not_regular"));
             } else if path.exists()
                 && fs::canonicalize(&path).ok().map(PathBuf::into_os_string) != self.current
             {
@@ -662,8 +663,8 @@ impl FileDialog {
         let (c, f) = (&mut self.canvas, &mut self.fonts);
         let held = self.held;
         c.fill(Rect::new(0, 0, WIDTH, HEIGHT), FACE);
-        let look = if self.save { tr("Simpan di:", "Save in:") } else { tr("Cari di:", "Look in:") };
-        f.text(c, 10, PATH.y + 4, look, DARK);
+        let look = format!("{}:", t(if self.save { "label.save_in" } else { "label.look_in" }));
+        f.text(c, 10, PATH.y + 4, &look, DARK);
         c.field(PATH, LIGHT);
         // The end of a long path says more than its start.
         let path = f.tail(&self.dir.to_string_lossy(), PATH.w - 12);
@@ -702,8 +703,8 @@ impl FileDialog {
             bar.draw(c, self.bar.map(|b| b.0));
         }
 
-        let field = if self.folders { "Folder:" } else { tr("Nama berkas:", "File name:") };
-        f.text(c, 10, NAME.y + 4, field, DARK);
+        let field = if self.folders { "Folder:".to_string() } else { format!("{}:", t("label.file_name")) };
+        f.text(c, 10, NAME.y + 4, &field, DARK);
         c.field(NAME, LIGHT);
         let mut name = self.name.clone();
         while f.width(&name) > NAME.w - 14 {
@@ -714,23 +715,23 @@ impl FileDialog {
         if let Some(error) = self.error {
             f.text(c, 10, TYPE.y + 4, error, 0xb8143c);
         } else {
-            f.text(c, 10, TYPE.y + 4, tr("Jenis berkas:", "File type:"), DARK);
+            f.text(c, 10, TYPE.y + 4, &format!("{}:", t("label.file_type")), DARK);
             c.sunken(TYPE);
             let label = match &self.type_label {
                 Some(label) => label.clone(),
                 None if self.folders => "Folder".to_string(),
-                None if self.extensions.is_empty() => tr("Semua berkas", "All files").to_string(),
+                None if self.extensions.is_empty() => t("label.all_files").to_string(),
                 None => self.extensions.join(", ").to_uppercase(),
             };
             let label = f.fit(&label, TYPE.w - 12);
             f.text(c, TYPE.x + 6, TYPE.y + 4, &label, DARK);
         }
         let ok = match (self.folders, self.save) {
-            (true, _) => tr("Pilih", "Choose"),
-            (_, true) => tr("Simpan", "Save"),
-            _ => tr("Buka", "Open"),
+            (true, _) => t("button.choose"),
+            (_, true) => t("button.save"),
+            _ => t("button.open"),
         };
-        for (r, label) in [(OK, ok), (CANCEL, tr("Batal", "Cancel"))] {
+        for (r, label) in [(OK, ok), (CANCEL, t("button.cancel"))] {
             button(c, f, r, label, held == Some(r));
         }
 
@@ -738,12 +739,12 @@ impl FileDialog {
             c.fill(ASK, FACE);
             c.raised(ASK);
             c.fill(Rect::new(ASK.x + 3, ASK.y + 3, ASK.w - 6, 18), HILITE);
-            f.text(c, ASK.x + 8, ASK.y + 5, tr("Timpa berkas?", "Replace file?"), LIGHT);
+            f.text(c, ASK.x + 8, ASK.y + 5, t("dialog.replace_title"), LIGHT);
             let name = path.file_name().unwrap_or_default().to_string_lossy();
             let name = f.fit(&name, ASK.w - 24);
             f.text(c, ASK.x + 12, ASK.y + 28, &name, DARK);
-            f.text(c, ASK.x + 12, ASK.y + 44, tr("sudah ada. Ganti isinya?", "already exists. Replace it?"), DARK);
-            for (r, label) in [(YES, tr("Ya", "Yes")), (NO, tr("Tidak", "No"))] {
+            f.text(c, ASK.x + 12, ASK.y + 44, t("dialog.replace"), DARK);
+            for (r, label) in [(YES, t("button.yes")), (NO, t("button.no"))] {
                 button(c, f, r, label, held == Some(r));
             }
         }
