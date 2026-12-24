@@ -16,3 +16,29 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y fonts-dejavu-core
       - run: cargo test --locked
       - run: cargo clippy --locked --all-targets -- -D warnings
+
+  # Cargo.toml decides the version. A version that already has a tag publishes nothing.
+  tag:
+    needs: test
+    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag a new version
+        run: |
+          VERSION="$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "ruztpi-dialog") | .version')"
+          TAG="v$VERSION"
+          status=0
+          git ls-remote --exit-code origin "refs/tags/$TAG" || status=$?
+          if [ "$status" -eq 0 ]; then
+            echo "$TAG is already published."
+            exit 0
+          elif [ "$status" -ne 2 ]; then
+            exit "$status"
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" "$GITHUB_SHA" -m "oldraspi-common $TAG"
+          git push origin "refs/tags/$TAG"
