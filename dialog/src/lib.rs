@@ -377,6 +377,8 @@ impl FileDialog {
         match symbol {
             0xff1b => return Outcome::Cancel,
             0xff0d => return self.accept(),
+            // Alt+Up, for applications that pass Alt as Ctrl.
+            0xff52 if ctrl => self.up(),
             0xff52 => self.select(at.map_or(0, |i| i.saturating_sub(1))),
             0xff54 => self.select(at.map_or(0, |i| (i + 1).min(last))),
             0xff55 => self.select(at.map_or(0, |i| i.saturating_sub(ROWS - 1))),

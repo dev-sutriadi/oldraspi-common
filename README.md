@@ -25,7 +25,7 @@ match dialog.key(simbol, ctrl_atau_alt) { // juga press, release, motion, wheel,
 ```
 
 Yang bisa dilakukan pengguna: panah, PageUp/PageDown, Home/End, Enter, Esc, Backspace (folder induk
-bila kolom nama kosong), Tab (ambil pilihan), Ctrl+H (berkas tersembunyi), Ctrl+U (kosongkan nama),
+bila kolom nama kosong, juga Alt+Atas), Tab (ambil pilihan), Ctrl+H (berkas tersembunyi), Ctrl+U (kosongkan nama),
 `~/` untuk folder rumah, klik ganda, dan roda mouse. Menimpa berkas yang sudah ada selalu ditanya dulu.
 
 Perlu font DejaVu Sans (`apk add font-dejavu`).
