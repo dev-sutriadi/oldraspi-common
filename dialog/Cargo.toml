@@ -1,0 +1,10 @@
+[package]
+name = "ruztpi-dialog"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "The Open and Save As dialog shared by the Ruztpi applications"
+
+[dependencies]
+ab_glyph = { version = "0.2", default-features = false, features = ["std"] }
+memmap2 = "0.9"

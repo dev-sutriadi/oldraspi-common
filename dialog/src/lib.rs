@@ -1,0 +1,604 @@
+//! The Open and Save As dialog of the Ruztpi applications, in the classic layout.
+//!
+//! The library knows nothing about windows. It draws into its own [`WIDTH`] x [`HEIGHT`]
+//! buffer of 0xRRGGBB pixels and takes X11 key symbols and pointer positions, so every
+//! application shows it in whatever window it has.
+//!
+//! ```no_run
+//! use ruztpi_dialog::{FileDialog, Outcome};
+//! let mut dialog = FileDialog::save("/home/pi", "surat.txt").extensions(&["txt"]);
+//! if let Outcome::Accept(path) = dialog.key(0xff0d, false) {
+//!     // write to `path`; replacing an existing file was already confirmed
+//! }
+//! let pixels = dialog.render(); // copy into the window
+//! ```
+
+mod draw;
+
+use draw::{Canvas, Fonts, Part, Rect, ScrollBar, BAR, DARK, FACE, HILITE, LIGHT};
+use std::{
+    ffi::OsString,
+    fs,
+    path::{Path, PathBuf},
+    sync::OnceLock,
+};
+
+pub const WIDTH: i32 = 426;
+pub const HEIGHT: i32 = 280;
+
+const ROW: i32 = 16;
+const PATH: Rect = Rect { x: 76, y: 10, w: 310, h: 22 };
+const UP: Rect = Rect { x: 392, y: 9, w: 24, h: 24 };
+const LIST: Rect = Rect { x: 10, y: 40, w: 406, h: 164 };
+const NAME: Rect = Rect { x: 100, y: 214, w: 226, h: 22 };
+const TYPE: Rect = Rect { x: 100, y: 244, w: 226, h: 22 };
+const OK: Rect = Rect { x: 336, y: 213, w: 80, h: 24 };
+const CANCEL: Rect = Rect { x: 336, y: 243, w: 80, h: 24 };
+const ROWS: usize = ((LIST.h - 4) / ROW) as usize;
+/// The question before a file is replaced, and its two buttons.
+const ASK: Rect = Rect { x: 53, y: 88, w: 320, h: 104 };
+const YES: Rect = Rect { x: 125, y: 156, w: 80, h: 24 };
+const NO: Rect = Rect { x: 221, y: 156, w: 80, h: 24 };
+
+/// Indonesian, or English when the locale says so.
+fn tr(id: &'static str, en: &'static str) -> &'static str {
+    static EN: OnceLock<bool> = OnceLock::new();
+    let english = *EN.get_or_init(|| {
+        ["LC_ALL", "LC_MESSAGES", "LANG"]
+            .iter()
+            .find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
+            .is_some_and(|v| v.starts_with("en"))
+    });
+    if english { en } else { id }
+}
+
+/// What the dialog wants from the application after an event.
+#[derive(PartialEq, Eq, Debug)]
+pub enum Outcome {
+    /// Keep the dialog open and draw it again.
+    Stay,
+    Cancel,
+    /// The file to open, or to save to.
+    Accept(PathBuf),
+}
+
+struct Entry {
+    name: String,
+    dir: bool,
+    size: u64,
+}
+
+pub struct FileDialog {
+    save: bool,
+    dir: PathBuf,
+    entries: Vec<Entry>,
+    selected: Option<usize>,
+    top: usize,
+    name: String,
+    /// The suggested name is still untouched, so typing replaces it.
+    suggested: bool,
+    /// Lower case, without the dot. Empty lists every file.
+    extensions: Vec<String>,
+    type_label: Option<String>,
+    /// The file being edited: saving over it needs no question.
+    current: Option<OsString>,
+    hidden: bool,
+    error: Option<&'static str>,
+    /// Waiting for "replace this file?".
+    replace: Option<PathBuf>,
+    held: Option<Rect>,
+    /// Scroll bar part held down, and where the thumb was grabbed.
+    bar: Option<(Part, i32)>,
+    canvas: Canvas,
+    fonts: Fonts,
+}
+
+impl FileDialog {
+    /// An Open dialog starting in `dir`.
+    pub fn open(dir: impl AsRef<Path>) -> Self {
+        Self::new(dir.as_ref(), false, "")
+    }
+
+    /// A Save As dialog starting in `dir` with `name` suggested.
+    pub fn save(dir: impl AsRef<Path>, name: &str) -> Self {
+        Self::new(dir.as_ref(), true, name)
+    }
+
+    fn new(dir: &Path, save: bool, name: &str) -> Self {
+        let mut d = FileDialog {
+            save,
+            dir: PathBuf::from("/"),
+            entries: Vec::new(),
+            selected: None,
+            top: 0,
+            name: String::new(),
+            suggested: !name.is_empty(),
+            extensions: Vec::new(),
+            type_label: None,
+            current: None,
+            hidden: false,
+            error: None,
+            replace: None,
+            held: None,
+            bar: None,
+            canvas: Canvas::new(WIDTH, HEIGHT),
+            fonts: Fonts::load(),
+        };
+        if !d.enter(dir) {
+            d.enter(Path::new("/"));
+        }
+        d.name = name.to_string();
+        d
+    }
+
+    /// Lists only files with these extensions (without the dot, any case). When saving, a name
+    /// with none of them gets the first one.
+    pub fn extensions(mut self, extensions: &[&str]) -> Self {
+        self.extensions = extensions.iter().map(|e| e.to_ascii_lowercase()).collect();
+        self.refresh();
+        self
+    }
+
+    /// Text of the "File type" box. Without it the extensions are listed.
+    pub fn type_label(mut self, label: &str) -> Self {
+        self.type_label = Some(label.to_string());
+        self
+    }
+
+    /// The file the application has open, which may be saved over without asking.
+    pub fn current(mut self, path: Option<&Path>) -> Self {
+        self.current = path.and_then(|p| fs::canonicalize(p).ok()).map(PathBuf::into_os_string);
+        self
+    }
+
+    /// Lists names starting with a dot. The user toggles this with Ctrl+H.
+    pub fn show_hidden(mut self, hidden: bool) -> Self {
+        self.hidden = hidden;
+        self.refresh();
+        self
+    }
+
+    pub fn hidden_shown(&self) -> bool {
+        self.hidden
+    }
+
+    pub fn is_save(&self) -> bool {
+        self.save
+    }
+
+    /// Title for the window that holds the dialog.
+    pub fn title(&self) -> &'static str {
+        if self.save { tr("Simpan sebagai", "Save As") } else { tr("Buka", "Open") }
+    }
+
+    fn matches(&self, path: &Path) -> bool {
+        self.extensions.is_empty()
+            || path
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| self.extensions.iter().any(|x| x.eq_ignore_ascii_case(e)))
+    }
+
+    fn read(&self, dir: &Path) -> Option<Vec<Entry>> {
+        let mut entries: Vec<Entry> = fs::read_dir(dir)
+            .ok()?
+            .flatten()
+            .filter_map(|e| {
+                // Names that are not UTF-8 cannot be typed or shown.
+                let name = e.file_name().into_string().ok()?;
+                if !self.hidden && name.starts_with('.') {
+                    return None;
+                }
+                let path = e.path();
+                let meta = fs::metadata(&path).ok();
+                let dir = meta.as_ref().is_some_and(|m| m.is_dir());
+                let size = meta.map_or(0, |m| m.len());
+                (dir || self.matches(&path)).then_some(Entry { name, dir, size })
+            })
+            .collect();
+        entries.sort_by_cached_key(|e| (!e.dir, e.name.to_lowercase()));
+        Some(entries)
+    }
+
+    /// Lists the folder again after a filter changed, keeping the selection.
+    fn refresh(&mut self) {
+        let selected = self.selected.and_then(|i| self.entries.get(i)).map(|e| e.name.clone());
+        if let Some(entries) = self.read(&self.dir) {
+            self.entries = entries;
+        }
+        self.selected = selected.and_then(|n| self.entries.iter().position(|e| e.name == n));
+        self.top = 0;
+        self.reveal();
+    }
+
+    /// Goes to a folder. Leaves everything as it was if it cannot be read.
+    fn enter(&mut self, dir: &Path) -> bool {
+        let dir = fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+        let Some(entries) = self.read(&dir) else {
+            self.error = Some(tr("Folder tidak dapat dibuka", "The folder cannot be opened"));
+            return false;
+        };
+        self.entries = entries;
+        // Coming back up selects the folder we left.
+        self.selected = self
+            .dir
+            .strip_prefix(&dir)
+            .ok()
+            .and_then(|p| p.components().next())
+            .and_then(|c| self.entries.iter().position(|e| c.as_os_str() == e.name.as_str()));
+        self.dir = dir;
+        self.top = 0;
+        if !self.save {
+            self.name.clear();
+        }
+        self.error = None;
+        self.reveal();
+        true
+    }
+
+    fn up(&mut self) {
+        if let Some(parent) = self.dir.parent().map(Path::to_path_buf) {
+            self.enter(&parent);
+        }
+    }
+
+    fn reveal(&mut self) {
+        if let Some(i) = self.selected {
+            self.top = self.top.clamp((i + 1).saturating_sub(ROWS), i);
+        }
+    }
+
+    fn select(&mut self, i: usize) {
+        let Some(entry) = self.entries.get(i) else { return };
+        if !entry.dir {
+            self.name = entry.name.clone();
+        } else if !self.save {
+            self.name.clear();
+        }
+        self.suggested = false;
+        self.selected = Some(i);
+        self.error = None;
+        self.reveal();
+    }
+
+    fn accept(&mut self) -> Outcome {
+        if let Some(i) = self.selected {
+            if self.save && self.entries[i].dir {
+                let dir = self.dir.join(&self.entries[i].name);
+                self.selected = None;
+                self.enter(&dir);
+                return Outcome::Stay;
+            }
+        }
+        let typed = self.name.trim().to_string();
+        let typed = typed.as_str();
+        let mut path = match (typed, self.selected) {
+            ("", Some(i)) => self.dir.join(&self.entries[i].name),
+            ("", None) => return Outcome::Stay,
+            _ => {
+                let home = std::env::var_os("HOME").map(PathBuf::from);
+                match (typed, typed.strip_prefix("~/"), home) {
+                    ("~", _, Some(home)) => home,
+                    (_, Some(rest), Some(home)) => home.join(rest),
+                    _ => self.dir.join(typed),
+                }
+            }
+        };
+        if path.is_dir() {
+            self.name.clear();
+            self.enter(&path);
+        } else if !self.save {
+            if path.is_file() {
+                return Outcome::Accept(path);
+            }
+            // Part of a name was typed: take the selected file that starts with it.
+            if let Some(e) = self.selected.and_then(|i| self.entries.get(i)) {
+                if !typed.is_empty() && e.name.to_lowercase().starts_with(&typed.to_lowercase()) {
+                    let path = self.dir.join(&e.name);
+                    if e.dir {
+                        self.name.clear();
+                        self.enter(&path);
+                        return Outcome::Stay;
+                    }
+                    return Outcome::Accept(path);
+                }
+            }
+            self.error = Some(tr("Berkas tidak ditemukan", "File not found"));
+        } else {
+            if !self.matches(&path) {
+                let mut name = path.file_name().unwrap_or_default().to_os_string();
+                name.push(format!(".{}", self.extensions[0]));
+                path.set_file_name(name);
+            }
+            if !path.parent().is_some_and(Path::is_dir) {
+                self.error = Some(tr("Folder tujuan tidak ada", "No such folder"));
+            } else if path.is_dir() || (path.exists() && !path.is_file()) {
+                self.error = Some(tr("Nama itu bukan berkas biasa", "That name is not a regular file"));
+            } else if path.exists()
+                && fs::canonicalize(&path).ok().map(PathBuf::into_os_string) != self.current
+            {
+                self.replace = Some(path);
+                self.held = None;
+            } else {
+                return Outcome::Accept(path);
+            }
+        }
+        Outcome::Stay
+    }
+
+    /// The answer to "replace this file?".
+    fn answer(&mut self, yes: bool) -> Outcome {
+        match self.replace.take() {
+            Some(path) if yes => Outcome::Accept(path),
+            _ => Outcome::Stay,
+        }
+    }
+
+    /// A key press: the X11 key symbol, shifted as typed, and whether Ctrl or Alt is down.
+    pub fn key(&mut self, symbol: u32, ctrl: bool) -> Outcome {
+        // Keypad Enter.
+        let symbol = if symbol == 0xff8d { 0xff0d } else { symbol };
+        if self.replace.is_some() {
+            return match symbol {
+                // "Ya" or "Yes"; Enter too, after pressing Save with it.
+                0xff0d | 0x79 | 0x59 => self.answer(true),
+                0xff1b | 0x74 | 0x54 | 0x6e | 0x4e => self.answer(false),
+                _ => Outcome::Stay,
+            };
+        }
+        let last = self.entries.len().saturating_sub(1);
+        let at = self.selected;
+        match symbol {
+            0xff1b => return Outcome::Cancel,
+            0xff0d => return self.accept(),
+            0xff52 => self.select(at.map_or(0, |i| i.saturating_sub(1))),
+            0xff54 => self.select(at.map_or(0, |i| (i + 1).min(last))),
+            0xff55 => self.select(at.map_or(0, |i| i.saturating_sub(ROWS - 1))),
+            0xff56 => self.select(at.map_or(0, |i| (i + ROWS - 1).min(last))),
+            0xff50 => self.select(0),
+            0xff57 => self.select(last),
+            0xff08 if self.name.is_empty() => self.up(),
+            0xff08 => {
+                self.suggested = false;
+                if ctrl {
+                    self.name.clear();
+                } else {
+                    self.name.pop();
+                }
+                self.typed();
+            }
+            0xff09 => self.complete(),
+            0x68 | 0x48 if ctrl => {
+                self.hidden = !self.hidden;
+                self.refresh();
+            }
+            0x75 | 0x55 if ctrl => {
+                self.name.clear();
+                self.typed();
+            }
+            _ if ctrl => {}
+            _ => {
+                // Latin-1 symbols equal their character; others carry it in the low 24 bits.
+                let c = match symbol {
+                    0x20..=0x7e | 0xa0..=0xff => char::from_u32(symbol),
+                    0x0100_0100..=0x0110_ffff => char::from_u32(symbol - 0x0100_0000),
+                    0xffaa..=0xffb9 => char::from_u32(symbol - 0xff80),
+                    _ => None,
+                };
+                if let Some(c) = c {
+                    if std::mem::take(&mut self.suggested) {
+                        self.name.clear();
+                    }
+                    self.name.push(c);
+                    self.typed();
+                }
+            }
+        }
+        Outcome::Stay
+    }
+
+    /// Tab: takes the selected entry, going into it if it is a folder.
+    fn complete(&mut self) {
+        let Some(entry) = self.selected.and_then(|i| self.entries.get(i)) else { return };
+        if entry.dir {
+            let dir = self.dir.join(&entry.name);
+            self.name.clear();
+            self.selected = None;
+            self.enter(&dir);
+        } else {
+            self.name = entry.name.clone();
+        }
+        self.suggested = false;
+    }
+
+    /// After typing, selects the first entry that starts with the name.
+    fn typed(&mut self) {
+        self.error = None;
+        if self.save {
+            self.selected = None;
+            return;
+        }
+        let name = self.name.to_lowercase();
+        self.selected = self
+            .entries
+            .iter()
+            .position(|e| !name.is_empty() && e.name.to_lowercase().starts_with(&name));
+        self.reveal();
+    }
+
+    fn scroll_bar(&self) -> Option<ScrollBar> {
+        (self.entries.len() > ROWS).then(|| ScrollBar {
+            rect: Rect::new(LIST.x + LIST.w - 2 - BAR, LIST.y + 2, BAR, LIST.h - 4),
+            total: self.entries.len() as i32,
+            page: ROWS as i32,
+            pos: self.top as i32,
+        })
+    }
+
+    /// The left button went down. `double` marks the second press of a double click.
+    pub fn press(&mut self, x: i32, y: i32, double: bool) -> Outcome {
+        if self.replace.is_some() {
+            self.held = [YES, NO].into_iter().find(|r| r.contains(x, y));
+            return Outcome::Stay;
+        }
+        self.held = [UP, OK, CANCEL].into_iter().find(|r| r.contains(x, y));
+        if let Some((bar, part)) = self.scroll_bar().and_then(|b| b.hit(x, y).map(|p| (b, p))) {
+            self.bar = Some((part, bar.grab(x, y)));
+            self.top = bar.stepped(part, 1) as usize;
+        } else if LIST.contains(x, y) {
+            let i = self.top + ((y - LIST.y - 2).max(0) / ROW) as usize;
+            if i < self.entries.len() {
+                self.select(i);
+                if double {
+                    return self.accept();
+                }
+            }
+        }
+        Outcome::Stay
+    }
+
+    /// The pointer moved; only matters while the scroll thumb is dragged.
+    pub fn motion(&mut self, x: i32, y: i32) {
+        if let (Some((Part::Thumb, grab)), Some(bar)) = (self.bar, self.scroll_bar()) {
+            self.top = bar.dragged(x, y, grab) as usize;
+        }
+    }
+
+    /// The left button went up.
+    pub fn release(&mut self, x: i32, y: i32) -> Outcome {
+        self.bar = None;
+        match self.held.take().filter(|r| r.contains(x, y)) {
+            Some(UP) => self.up(),
+            Some(OK) => return self.accept(),
+            Some(CANCEL) => return Outcome::Cancel,
+            Some(YES) => return self.answer(true),
+            Some(NO) => return self.answer(false),
+            _ => {}
+        }
+        Outcome::Stay
+    }
+
+    /// Call on a timer while the button is down to repeat a scroll bar arrow.
+    /// Returns whether anything moved.
+    pub fn repeat(&mut self) -> bool {
+        match (self.bar, self.scroll_bar()) {
+            (Some((part, _)), Some(bar)) if part != Part::Thumb => {
+                self.top = bar.stepped(part, 1) as usize;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// The mouse wheel over the dialog.
+    pub fn wheel(&mut self, down: bool) {
+        if self.replace.is_some() {
+            return;
+        }
+        let max = self.entries.len().saturating_sub(ROWS);
+        self.top = if down { (self.top + 3).min(max) } else { self.top.saturating_sub(3) };
+    }
+
+    /// Draws the dialog: [`WIDTH`] x [`HEIGHT`] pixels of 0xRRGGBB, row by row.
+    pub fn render(&mut self) -> &[u32] {
+        self.draw();
+        &self.canvas.px
+    }
+
+    fn draw(&mut self) {
+        let bar = self.scroll_bar();
+        let (c, f) = (&mut self.canvas, &mut self.fonts);
+        let held = self.held;
+        c.fill(Rect::new(0, 0, WIDTH, HEIGHT), FACE);
+        let look = if self.save { tr("Simpan di:", "Save in:") } else { tr("Cari di:", "Look in:") };
+        f.text(c, 10, PATH.y + 4, look, DARK);
+        c.field(PATH, LIGHT);
+        // The end of a long path says more than its start.
+        let path = f.tail(&self.dir.to_string_lossy(), PATH.w - 12);
+        f.text(c, PATH.x + 6, PATH.y + 4, &path, DARK);
+        c.button(UP, held == Some(UP));
+        let push = i32::from(held == Some(UP));
+        for i in 0..5 {
+            c.fill(Rect::new(UP.x + 11 - i + push, UP.y + 6 + i + push, 1 + 2 * i, 1), DARK);
+        }
+        c.fill(Rect::new(UP.x + 10 + push, UP.y + 11 + push, 3, 6), DARK);
+
+        c.field(LIST, LIGHT);
+        let width = LIST.w - 4 - if bar.is_some() { BAR } else { 0 };
+        for (row, entry) in self.entries.iter().enumerate().skip(self.top).take(ROWS) {
+            let y = LIST.y + 2 + (row - self.top) as i32 * ROW;
+            if entry.dir {
+                c.folder(LIST.x + 5, y + 2);
+            } else {
+                c.document(LIST.x + 7, y + 1);
+            }
+            let size = if entry.dir { String::new() } else { human(entry.size) };
+            let size_width = f.width(&size);
+            let name = f.fit(&entry.name, width - 42 - size_width);
+            let on = self.selected == Some(row);
+            if on {
+                let r = Rect::new(LIST.x + 23, y, f.width(&name) + 6, ROW);
+                c.fill(r, HILITE);
+                c.focus(r, 0xffff00);
+            }
+            f.text(c, LIST.x + 26, y + 1, &name, if on { LIGHT } else { DARK });
+            f.text(c, LIST.x + 2 + width - 6 - size_width, y + 1, &size, draw::SHADOW);
+        }
+        if let Some(bar) = bar {
+            bar.draw(c, self.bar.map(|b| b.0));
+        }
+
+        f.text(c, 10, NAME.y + 4, tr("Nama berkas:", "File name:"), DARK);
+        c.field(NAME, LIGHT);
+        let mut name = self.name.clone();
+        while f.width(&name) > NAME.w - 14 {
+            name.remove(0);
+        }
+        f.text(c, NAME.x + 6, NAME.y + 4, &name, DARK);
+        c.fill(Rect::new(NAME.x + 6 + f.width(&name), NAME.y + 4, 1, 14), DARK);
+        if let Some(error) = self.error {
+            f.text(c, 10, TYPE.y + 4, error, 0xb8143c);
+        } else {
+            f.text(c, 10, TYPE.y + 4, tr("Jenis berkas:", "File type:"), DARK);
+            c.sunken(TYPE);
+            let label = match &self.type_label {
+                Some(label) => label.clone(),
+                None if self.extensions.is_empty() => tr("Semua berkas", "All files").to_string(),
+                None => self.extensions.join(", ").to_uppercase(),
+            };
+            let label = f.fit(&label, TYPE.w - 12);
+            f.text(c, TYPE.x + 6, TYPE.y + 4, &label, DARK);
+        }
+        let ok = if self.save { tr("Simpan", "Save") } else { tr("Buka", "Open") };
+        for (r, label) in [(OK, ok), (CANCEL, tr("Batal", "Cancel"))] {
+            c.button(r, held == Some(r));
+            f.label(c, r, label, held == Some(r));
+        }
+
+        if let Some(path) = &self.replace {
+            c.fill(ASK, FACE);
+            c.raised(ASK);
+            c.fill(Rect::new(ASK.x + 3, ASK.y + 3, ASK.w - 6, 18), HILITE);
+            f.text(c, ASK.x + 8, ASK.y + 5, tr("Timpa berkas?", "Replace file?"), LIGHT);
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            let name = f.fit(&name, ASK.w - 24);
+            f.text(c, ASK.x + 12, ASK.y + 28, &name, DARK);
+            f.text(c, ASK.x + 12, ASK.y + 44, tr("sudah ada. Ganti isinya?", "already exists. Replace it?"), DARK);
+            for (r, label) in [(YES, tr("Ya", "Yes")), (NO, tr("Tidak", "No"))] {
+                c.button(r, held == Some(r));
+                f.label(c, r, label, held == Some(r));
+            }
+        }
+    }
+}
+
+fn human(n: u64) -> String {
+    match n {
+        0..=1023 => format!("{n} B"),
+        1024..=1_048_575 => format!("{} KB", n.div_ceil(1024)),
+        _ => format!("{:.1} MB", n as f64 / 1_048_576.0),
+    }
+}
+
+#[cfg(test)]
+mod tests;

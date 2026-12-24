@@ -1,0 +1,35 @@
+# oldraspi-common
+
+Kode Rust yang dipakai bersama oleh aplikasi Ruztpi (Raspberry Pi 1 / Zero, ARMv6, Alpine).
+
+## ruztpi-dialog
+
+Dialog **Buka** dan **Simpan sebagai** bergaya klasik, sama di semua aplikasi. Library ini tidak
+membuat jendela sendiri: ia menggambar ke buffer 426 x 280 piksel (0xRRGGBB) dan menerima simbol
+tombol X11 serta posisi mouse, sehingga aplikasi mana pun bisa menampilkannya.
+
+```toml
+[dependencies]
+ruztpi-dialog = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.1.0" }
+```
+
+```rust
+let mut dialog = FileDialog::save(folder, "gambar.png")
+    .extensions(&["png", "bmp", "jpg"])   // saringan; nama tanpa ekstensi diberi yang pertama
+    .current(path_yang_sedang_dibuka);    // menimpa berkas ini tidak perlu ditanya
+match dialog.key(simbol, ctrl_atau_alt) { // juga press, release, motion, wheel, repeat
+    Outcome::Accept(path) => { /* simpan */ }
+    Outcome::Cancel => { /* tutup */ }
+    Outcome::Stay => { let piksel = dialog.render(); /* salin ke jendela */ }
+}
+```
+
+Yang bisa dilakukan pengguna: panah, PageUp/PageDown, Home/End, Enter, Esc, Backspace (folder induk
+bila kolom nama kosong), Tab (ambil pilihan), Ctrl+H (berkas tersembunyi), Ctrl+U (kosongkan nama),
+`~/` untuk folder rumah, klik ganda, dan roda mouse. Menimpa berkas yang sudah ada selalu ditanya dulu.
+
+Perlu font DejaVu Sans (`apk add font-dejavu`).
+
+## Aturan
+
+Versi memakai semver. Aplikasi menunjuk tag tertentu, dan tag yang sudah terbit tidak diubah.
