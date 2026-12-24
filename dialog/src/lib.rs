@@ -13,8 +13,13 @@
 //! let pixels = dialog.render(); // copy into the window
 //! ```
 
+mod color;
 mod message;
 
+pub use color::{
+    highlight_colors, parse_hex, standard_colors, ColorDialog, ColorOutcome, ColorPalette, Pick, COLORS,
+    COLOR_HEIGHT, COLOR_WIDTH,
+};
 pub use message::{Answer, MessageBox};
 
 use ruztpi_text::{fill, t};

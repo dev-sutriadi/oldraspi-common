@@ -10,7 +10,7 @@ tombol X11 serta posisi mouse, sehingga aplikasi mana pun bisa menampilkannya.
 
 ```toml
 [dependencies]
-ruztpi-dialog = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.5.1" }
+ruztpi-dialog = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.6.0" }
 ```
 
 ```rust
@@ -36,6 +36,23 @@ Perlu font DejaVu Sans (`apk add font-dejavu`).
 
 Kotak pesan, pertanyaan ya/tidak, "Simpan perubahan?", dan Tentang memakai `MessageBox` dari crate
 yang sama, dengan pola yang sama: `key`, `press`, `release`, lalu `render` ke jendela berukuran `size()`.
+
+### Pemilih warna
+
+```rust
+use ruztpi_dialog::{highlight_colors, standard_colors, ColorDialog, ColorOutcome, ColorPalette, Pick};
+
+// Palet kecil di bawah tombol warna huruf atau sorotan: jendela popup berukuran size().
+let mut palette = ColorPalette::new(&standard_colors(), 8, Some(0x000000)).with_none(t("color.auto")).with_more();
+let mut marker = ColorPalette::new(&highlight_colors(), 5, None).with_none("Tanpa sorotan");
+// motion(x, y) -> perlu digambar ulang; release(x, y), key(sym) -> Pick::{Color, NoColor, More, Cancel, Stay}
+
+// "Warna lain...": jendela COLOR_WIDTH x COLOR_HEIGHT.
+let mut dialog = ColorDialog::new(0xff0000);
+// press, motion, release(x, y), key(sym) -> ColorOutcome::{Accept(warna), Cancel, Stay}
+```
+
+Warna berbentuk `0xRRGGBB`. `render()` mengembalikan piksel seperti dialog lain.
 
 ## ruztpi-ui
 
@@ -68,7 +85,7 @@ Ikon 16x16 yang digambar langsung sebagai teks (satu karakter satu piksel): fold
 dan tombol toolbar. Tanpa berkas gambar dan tanpa dependensi.
 
 ```toml
-ruztpi-icons = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.5.1" }
+ruztpi-icons = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.6.0" }
 ```
 
 Gambar dengan memberi warna tiap karakter lewat `ruztpi_icons::color`; spasi transparan.
