@@ -82,6 +82,26 @@ pub const DOCUMENT: [&str; 16] = [
     "                ",
 ];
 
+/// An archive (zip, tar.gz, tar.bz2) in a file list: a box with a zip fastener.
+pub const ARCHIVE: [&str; 16] = [
+    "                ",
+    "  ############  ",
+    " #yyyyy##yyyyy# ",
+    "################",
+    "#ddddd#ww#ddddd#",
+    " #yyyyww##yyyy# ",
+    " #yyyy##wwyyyy# ",
+    " #yyyyww##yyyy# ",
+    " #yyyy##wwyyyy# ",
+    " #yyy######yyy# ",
+    " #yyy#wwww#yyy# ",
+    " #yyy######yyy# ",
+    " #yyyyyyyyyyyy# ",
+    " #yyyyyyyyyyyy# ",
+    " ############## ",
+    "                ",
+];
+
 /// Toolbar: open a file.
 pub const OPEN: [&str; 16] = [
     "                ",
@@ -348,8 +368,8 @@ mod tests {
 
     #[test]
     fn rows_fit_in_sixteen_pixels() {
-        let all: [&[&str]; 17] = [
-            &CHECK, &FOLDER, &PICTURE, &DOCUMENT, &OPEN, &PREVIOUS, &NEXT, &ZOOM_IN, &ZOOM_OUT, &ACTUAL, &FIT, &FIT_WIDTH, &FIT_PAGE, &FIND, &ROTATE_LEFT, &ROTATE_RIGHT, &SLIDE_SHOW,
+        let all: [&[&str]; 18] = [
+            &ARCHIVE, &CHECK, &FOLDER, &PICTURE, &DOCUMENT, &OPEN, &PREVIOUS, &NEXT, &ZOOM_IN, &ZOOM_OUT, &ACTUAL, &FIT, &FIT_WIDTH, &FIT_PAGE, &FIND, &ROTATE_LEFT, &ROTATE_RIGHT, &SLIDE_SHOW,
         ];
         for art in all {
             assert!(art.len() <= 16 && art.iter().all(|row| row.len() <= 16));

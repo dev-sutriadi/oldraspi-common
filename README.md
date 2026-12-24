@@ -32,7 +32,7 @@ Perlu font DejaVu Sans (`apk add font-dejavu`).
 
 ## ruztpi-icons
 
-Ikon 16x16 yang digambar langsung sebagai teks (satu karakter satu piksel): folder, gambar, dokumen,
+Ikon 16x16 yang digambar langsung sebagai teks (satu karakter satu piksel): folder, gambar, dokumen, arsip,
 dan tombol toolbar. Tanpa berkas gambar dan tanpa dependensi.
 
 ```toml
