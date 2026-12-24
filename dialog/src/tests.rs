@@ -99,3 +99,52 @@ fn renders_every_state() {
     d.render();
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn takes_several_files() {
+    let root = folder("many", &["a.mp3", "b.mp3", "c.mp3", "d.mp3"]);
+    let row = |i: i32| (LIST.x + 30, LIST.y + 2 + i * ROW + 2);
+    let paths = |names: &[&str]| names.iter().map(|n| root.join(n)).collect::<Vec<_>>();
+    let mut d = FileDialog::open(&root).multiple();
+    d.press(row(1).0, row(1).1, false);
+    d.press_with(row(3).0, row(3).1, false, true, false);
+    assert_eq!(d.key(ENTER, false), Outcome::Accept(root.join("a.mp3")));
+    assert_eq!(d.chosen(), paths(&["a.mp3", "c.mp3"]));
+    d.press_with(row(4).0, row(4).1, false, false, true);
+    d.key(ENTER, false);
+    assert_eq!(d.chosen(), paths(&["c.mp3", "d.mp3"]));
+    d.key(u32::from('a'), true);
+    d.render();
+    d.key(ENTER, false);
+    assert_eq!(d.chosen().len(), 4, "folders are not taken");
+    // Typing replaces the selection.
+    type_text(&mut d, "b");
+    assert_eq!(d.key(ENTER, false), Outcome::Accept(root.join("b.mp3")));
+    assert_eq!(d.chosen(), paths(&["b.mp3"]));
+    // Without multiple(), Ctrl+click is a plain click.
+    let mut d = FileDialog::open(&root);
+    d.press_with(row(1).0, row(1).1, false, true, false);
+    d.press_with(row(2).0, row(2).1, false, true, false);
+    d.key(ENTER, false);
+    assert_eq!(d.chosen(), paths(&["b.mp3"]));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn picks_a_folder() {
+    let root = folder("pick", &["a.mp3"]);
+    let click_ok = |d: &mut FileDialog| {
+        d.press(OK.x + 5, OK.y + 5, false);
+        d.release(OK.x + 5, OK.y + 5)
+    };
+    let mut d = FileDialog::folder(&root);
+    assert_eq!(names(&d), ["sub"]);
+    assert_eq!(click_ok(&mut d), Outcome::Accept(root.clone()));
+    d.key(DOWN, false);
+    assert_eq!(click_ok(&mut d), Outcome::Accept(root.join("sub")));
+    // Enter goes into the folder; Enter again, with nothing selected, takes it.
+    assert_eq!(d.key(ENTER, false), Outcome::Stay);
+    assert_eq!(d.key(ENTER, false), Outcome::Accept(root.join("sub")));
+    d.render();
+    fs::remove_dir_all(root).unwrap();
+}

@@ -44,7 +44,7 @@ dependencies = [
 
 [[package]]
 name = "ruztpi-dialog"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ruztpi-icons",
  "ruztpi-ui",
@@ -52,11 +52,11 @@ dependencies = [
 
 [[package]]
 name = "ruztpi-icons"
-version = "0.2.0"
+version = "0.3.0"
 
 [[package]]
 name = "ruztpi-ui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ab_glyph",
  "memmap2",

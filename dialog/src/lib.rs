@@ -22,6 +22,7 @@ use ruztpi_ui::{
     tr, Part, ScrollBar, BAR,
 };
 use std::{
+    collections::BTreeSet,
     ffi::OsString,
     fs,
     path::{Path, PathBuf},
@@ -80,6 +81,14 @@ struct Entry {
 
 pub struct FileDialog {
     save: bool,
+    /// Choosing a folder instead of a file.
+    folders: bool,
+    /// Several files may be chosen.
+    multiple: bool,
+    /// Indices of the marked files, and where a Shift+click range starts.
+    marked: BTreeSet<usize>,
+    anchor: usize,
+    chosen: Vec<PathBuf>,
     dir: PathBuf,
     entries: Vec<Entry>,
     selected: Option<usize>,
@@ -118,6 +127,11 @@ impl FileDialog {
     fn new(dir: &Path, save: bool, name: &str) -> Self {
         let mut d = FileDialog {
             save,
+            folders: false,
+            multiple: false,
+            marked: BTreeSet::new(),
+            anchor: 0,
+            chosen: Vec::new(),
             dir: PathBuf::from("/"),
             entries: Vec::new(),
             selected: None,
@@ -141,6 +155,27 @@ impl FileDialog {
         }
         d.name = name.to_string();
         d
+    }
+
+    /// A dialog that picks a folder, starting in `dir`. Only folders are listed. Enter and a
+    /// double click go into one; the "Choose" button takes the selected folder, or the one shown.
+    pub fn folder(dir: impl AsRef<Path>) -> Self {
+        let mut d = Self::new(dir.as_ref(), false, "");
+        d.folders = true;
+        d.refresh();
+        d
+    }
+
+    /// Lets an Open dialog take several files: Ctrl+click, Shift+click and Ctrl+A. On
+    /// [`Outcome::Accept`] read them all with [`FileDialog::chosen`].
+    pub fn multiple(mut self) -> Self {
+        self.multiple = !self.save && !self.folders;
+        self
+    }
+
+    /// Everything that was accepted, in list order. [`Outcome::Accept`] carries the first.
+    pub fn chosen(&self) -> &[PathBuf] {
+        &self.chosen
     }
 
     /// Lists only files with these extensions (without the dot, any case). When saving, a name
@@ -186,7 +221,13 @@ impl FileDialog {
 
     /// Title for the window that holds the dialog.
     pub fn title(&self) -> &'static str {
-        if self.save { tr("Simpan sebagai", "Save As") } else { tr("Buka", "Open") }
+        if self.folders {
+            tr("Pilih folder", "Choose folder")
+        } else if self.save {
+            tr("Simpan sebagai", "Save As")
+        } else {
+            tr("Buka", "Open")
+        }
     }
 
     fn matches(&self, path: &Path) -> bool {
@@ -211,7 +252,7 @@ impl FileDialog {
                 let meta = fs::metadata(&path).ok();
                 let dir = meta.as_ref().is_some_and(|m| m.is_dir());
                 let size = meta.map_or(0, |m| m.len());
-                (dir || self.matches(&path)).then_some(Entry { name, dir, size })
+                (dir || (!self.folders && self.matches(&path))).then_some(Entry { name, dir, size })
             })
             .collect();
         entries.sort_by_cached_key(|e| (!e.dir, e.name.to_lowercase()));
@@ -225,6 +266,7 @@ impl FileDialog {
             self.entries = entries;
         }
         self.selected = selected.and_then(|n| self.entries.iter().position(|e| e.name == n));
+        self.marked.clear();
         self.top = 0;
         self.reveal();
     }
@@ -237,6 +279,7 @@ impl FileDialog {
             return false;
         };
         self.entries = entries;
+        self.marked.clear();
         // Coming back up selects the folder we left.
         self.selected = self
             .dir
@@ -268,6 +311,7 @@ impl FileDialog {
 
     fn select(&mut self, i: usize) {
         let Some(entry) = self.entries.get(i) else { return };
+        let entry_is_dir = entry.dir;
         if !entry.dir {
             self.name = entry.name.clone();
         } else if !self.save {
@@ -275,11 +319,87 @@ impl FileDialog {
         }
         self.suggested = false;
         self.selected = Some(i);
+        self.anchor = i;
+        self.marked.clear();
+        if self.multiple && !entry_is_dir {
+            self.marked.insert(i);
+        }
         self.error = None;
         self.reveal();
     }
 
+    /// What the name field says about the marked files.
+    fn summarize(&mut self) {
+        self.name = match self.marked.len() {
+            0 => String::new(),
+            1 => self.marked.first().map(|&i| self.entries[i].name.clone()).unwrap_or_default(),
+            n => format!("{n} {}", tr("berkas dipilih", "files selected")),
+        };
+    }
+
+    /// Ctrl+click adds or removes a file; Shift+click takes the range from the last plain click.
+    fn mark(&mut self, i: usize, range: bool) {
+        if range {
+            let (a, b) = (self.anchor.min(i), self.anchor.max(i));
+            self.marked = (a..=b).filter(|&j| self.entries.get(j).is_some_and(|e| !e.dir)).collect();
+        } else {
+            if !self.marked.remove(&i) && !self.entries[i].dir {
+                self.marked.insert(i);
+            }
+            self.anchor = i;
+        }
+        self.selected = Some(i);
+        self.error = None;
+        self.summarize();
+        self.reveal();
+    }
+
+    /// The paths are final: remember them and report the first.
+    fn finish(&mut self, paths: Vec<PathBuf>) -> Outcome {
+        match paths.first().cloned() {
+            Some(first) => {
+                self.chosen = paths;
+                Outcome::Accept(first)
+            }
+            None => Outcome::Stay,
+        }
+    }
+
+    /// The "Choose" button of the folder dialog.
+    fn choose_folder(&mut self) -> Outcome {
+        let typed = self.name.trim();
+        let path = if !typed.is_empty() {
+            self.typed_path(typed)
+        } else {
+            match self.selected {
+                Some(i) => self.dir.join(&self.entries[i].name),
+                None => self.dir.clone(),
+            }
+        };
+        if path.is_dir() {
+            return self.finish(vec![path]);
+        }
+        self.error = Some(tr("Folder tidak ditemukan", "Folder not found"));
+        Outcome::Stay
+    }
+
+    fn typed_path(&self, typed: &str) -> PathBuf {
+        let home = std::env::var_os("HOME").map(PathBuf::from);
+        match (typed, typed.strip_prefix("~/"), home) {
+            ("~", _, Some(home)) => home,
+            (_, Some(rest), Some(home)) => home.join(rest),
+            _ => self.dir.join(typed),
+        }
+    }
+
     fn accept(&mut self) -> Outcome {
+        if self.marked.len() > 1 {
+            let paths = self.marked.iter().map(|&i| self.dir.join(&self.entries[i].name)).collect();
+            return self.finish(paths);
+        }
+        if self.folders && self.selected.is_none() && self.name.trim().is_empty() {
+            return self.choose_folder();
+        }
         if let Some(i) = self.selected {
             if self.save && self.entries[i].dir {
                 let dir = self.dir.join(&self.entries[i].name);
@@ -293,21 +413,14 @@ impl FileDialog {
         let mut path = match (typed, self.selected) {
             ("", Some(i)) => self.dir.join(&self.entries[i].name),
             ("", None) => return Outcome::Stay,
-            _ => {
-                let home = std::env::var_os("HOME").map(PathBuf::from);
-                match (typed, typed.strip_prefix("~/"), home) {
-                    ("~", _, Some(home)) => home,
-                    (_, Some(rest), Some(home)) => home.join(rest),
-                    _ => self.dir.join(typed),
-                }
-            }
+            _ => self.typed_path(typed),
         };
         if path.is_dir() {
             self.name.clear();
             self.enter(&path);
         } else if !self.save {
             if path.is_file() {
-                return Outcome::Accept(path);
+                return self.finish(vec![path]);
             }
             // Part of a name was typed: take the selected file that starts with it.
             if let Some(e) = self.selected.and_then(|i| self.entries.get(i)) {
@@ -318,7 +431,7 @@ impl FileDialog {
                         self.enter(&path);
                         return Outcome::Stay;
                     }
-                    return Outcome::Accept(path);
+                    return self.finish(vec![path]);
                 }
             }
             self.error = Some(tr("Berkas tidak ditemukan", "File not found"));
@@ -338,7 +451,7 @@ impl FileDialog {
                 self.replace = Some(path);
                 self.held = None;
             } else {
-                return Outcome::Accept(path);
+                return self.finish(vec![path]);
             }
         }
         Outcome::Stay
@@ -347,7 +460,7 @@ impl FileDialog {
     /// The answer to "replace this file?".
     fn answer(&mut self, yes: bool) -> Outcome {
         match self.replace.take() {
-            Some(path) if yes => Outcome::Accept(path),
+            Some(path) if yes => self.finish(vec![path]),
             _ => Outcome::Stay,
         }
     }
@@ -396,6 +509,10 @@ impl FileDialog {
                 self.name.clear();
                 self.typed();
             }
+            0x61 | 0x41 if ctrl && self.multiple => {
+                self.marked = (0..self.entries.len()).filter(|&i| !self.entries[i].dir).collect();
+                self.summarize();
+            }
             _ if ctrl => {}
             _ => {
                 // Latin-1 symbols equal their character; others carry it in the low 24 bits.
@@ -406,6 +523,9 @@ impl FileDialog {
                     _ => None,
                 };
                 if let Some(c) = c {
+                    if self.marked.len() > 1 {
+                        self.name.clear();
+                    }
                     if std::mem::take(&mut self.suggested) {
                         self.name.clear();
                     }
@@ -434,6 +554,7 @@ impl FileDialog {
     /// After typing, selects the first entry that starts with the name.
     fn typed(&mut self) {
         self.error = None;
+        self.marked.clear();
         if self.save {
             self.selected = None;
             return;
@@ -458,6 +579,11 @@ impl FileDialog {
 
     /// The left button went down. `double` marks the second press of a double click.
     pub fn press(&mut self, x: i32, y: i32, double: bool) -> Outcome {
+        self.press_with(x, y, double, false, false)
+    }
+
+    /// [`FileDialog::press`] with the modifier keys held, for dialogs that take several files.
+    pub fn press_with(&mut self, x: i32, y: i32, double: bool, ctrl: bool, shift: bool) -> Outcome {
         if self.replace.is_some() {
             self.held = [YES, NO].into_iter().find(|r| r.contains(x, y));
             return Outcome::Stay;
@@ -469,6 +595,10 @@ impl FileDialog {
         } else if LIST.contains(x, y) {
             let i = self.top + ((y - LIST.y - 2).max(0) / ROW) as usize;
             if i < self.entries.len() {
+                if self.multiple && (ctrl || shift) {
+                    self.mark(i, shift);
+                    return Outcome::Stay;
+                }
                 self.select(i);
                 if double {
                     return self.accept();
@@ -490,6 +620,7 @@ impl FileDialog {
         self.bar = None;
         match self.held.take().filter(|r| r.contains(x, y)) {
             Some(UP) => self.up(),
+            Some(OK) if self.folders => return self.choose_folder(),
             Some(OK) => return self.accept(),
             Some(CANCEL) => return Outcome::Cancel,
             Some(YES) => return self.answer(true),
@@ -556,11 +687,13 @@ impl FileDialog {
             let size = if entry.dir { String::new() } else { human(entry.size) };
             let size_width = f.width(&size);
             let name = f.fit(&entry.name, width - 42 - size_width);
-            let on = self.selected == Some(row);
+            let on = self.selected == Some(row) && self.marked.len() < 2 || self.marked.contains(&row);
             if on {
                 let r = Rect::new(LIST.x + 23, y, f.width(&name) + 6, ROW);
                 c.fill(r, HILITE);
-                c.focus(r, 0xffff00);
+            }
+            if self.selected == Some(row) {
+                c.focus(Rect::new(LIST.x + 23, y, f.width(&name) + 6, ROW), 0xffff00);
             }
             f.text(c, LIST.x + 26, y + 1, &name, if on { LIGHT } else { DARK });
             f.text(c, LIST.x + 2 + width - 6 - size_width, y + 1, &size, SHADOW);
@@ -569,7 +702,8 @@ impl FileDialog {
             bar.draw(c, self.bar.map(|b| b.0));
         }
 
-        f.text(c, 10, NAME.y + 4, tr("Nama berkas:", "File name:"), DARK);
+        let field = if self.folders { "Folder:" } else { tr("Nama berkas:", "File name:") };
+        f.text(c, 10, NAME.y + 4, field, DARK);
         c.field(NAME, LIGHT);
         let mut name = self.name.clone();
         while f.width(&name) > NAME.w - 14 {
@@ -584,13 +718,18 @@ impl FileDialog {
             c.sunken(TYPE);
             let label = match &self.type_label {
                 Some(label) => label.clone(),
+                None if self.folders => "Folder".to_string(),
                 None if self.extensions.is_empty() => tr("Semua berkas", "All files").to_string(),
                 None => self.extensions.join(", ").to_uppercase(),
             };
             let label = f.fit(&label, TYPE.w - 12);
             f.text(c, TYPE.x + 6, TYPE.y + 4, &label, DARK);
         }
-        let ok = if self.save { tr("Simpan", "Save") } else { tr("Buka", "Open") };
+        let ok = match (self.folders, self.save) {
+            (true, _) => tr("Pilih", "Choose"),
+            (_, true) => tr("Simpan", "Save"),
+            _ => tr("Buka", "Open"),
+        };
         for (r, label) in [(OK, ok), (CANCEL, tr("Batal", "Cancel"))] {
             button(c, f, r, label, held == Some(r));
         }
