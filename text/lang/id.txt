@@ -26,7 +26,7 @@ file.close = Tutup
 file.quit = Keluar
 
 # Sunting
-edit.undo = Batalkan
+edit.undo = Urungkan
 edit.redo = Ulangi
 edit.cut = Potong
 edit.copy = Salin
@@ -44,7 +44,7 @@ edit.replace = Ganti
 # Tampilan
 view.zoom_in = Perbesar
 view.zoom_out = Perkecil
-view.actual_size = Ukuran sebenarnya
+view.actual_size = Ukuran asli
 view.toolbar = Bilah alat
 view.status_bar = Bilah status
 view.full_screen = Layar penuh
