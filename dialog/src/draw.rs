@@ -127,18 +127,14 @@ impl Canvas {
         if down { self.pressed(r) } else { self.raised(r) }
     }
 
-    pub fn folder(&mut self, x: i32, y: i32) {
-        self.fill(Rect::new(x, y, 7, 3), 0x7b0a2c);
-        self.fill(Rect::new(x, y + 2, 15, 10), 0x7b0a2c);
-        self.fill(Rect::new(x + 1, y + 3, 13, 8), 0xe04870);
-        self.fill(Rect::new(x + 1, y + 4, 13, 1), 0x7b0a2c);
-    }
-
-    pub fn document(&mut self, x: i32, y: i32) {
-        self.fill(Rect::new(x, y, 11, 14), 0x3a1020);
-        self.fill(Rect::new(x + 1, y + 1, 9, 12), LIGHT);
-        for line in [4, 7, 10] {
-            self.fill(Rect::new(x + 3, y + line, 5, 1), SHADOW);
+    /// A picture from [`ruztpi_icons`], top-left corner at (x, y).
+    pub fn art(&mut self, x: i32, y: i32, rows: &[&str]) {
+        for (j, row) in rows.iter().enumerate() {
+            for (i, b) in row.bytes().enumerate() {
+                if let Some(c) = ruztpi_icons::color(b) {
+                    self.set(x + i as i32, y + j as i32, c);
+                }
+            }
         }
     }
 }

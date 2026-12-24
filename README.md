@@ -30,6 +30,17 @@ bila kolom nama kosong), Tab (ambil pilihan), Ctrl+H (berkas tersembunyi), Ctrl+
 
 Perlu font DejaVu Sans (`apk add font-dejavu`).
 
+## ruztpi-icons
+
+Ikon 16x16 yang digambar langsung sebagai teks (satu karakter satu piksel): folder, gambar, dokumen,
+dan tombol toolbar. Tanpa berkas gambar dan tanpa dependensi.
+
+```toml
+ruztpi-icons = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.1.0" }
+```
+
+Gambar dengan memberi warna tiap karakter lewat `ruztpi_icons::color`; spasi transparan.
+
 ## Aturan
 
 Versi memakai semver. Aplikasi menunjuk tag tertentu, dan tag yang sudah terbit tidak diubah.

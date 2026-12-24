@@ -52,6 +52,24 @@ fn tr(id: &'static str, en: &'static str) -> &'static str {
     if english { en } else { id }
 }
 
+/// The picture in front of a file name.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum FileIcon {
+    /// A page of text.
+    #[default]
+    Document,
+    Picture,
+}
+
+impl FileIcon {
+    fn art(self) -> &'static [&'static str] {
+        match self {
+            FileIcon::Document => &ruztpi_icons::DOCUMENT,
+            FileIcon::Picture => &ruztpi_icons::PICTURE,
+        }
+    }
+}
+
 /// What the dialog wants from the application after an event.
 #[derive(PartialEq, Eq, Debug)]
 pub enum Outcome {
@@ -80,6 +98,7 @@ pub struct FileDialog {
     /// Lower case, without the dot. Empty lists every file.
     extensions: Vec<String>,
     type_label: Option<String>,
+    icon: FileIcon,
     /// The file being edited: saving over it needs no question.
     current: Option<OsString>,
     hidden: bool,
@@ -115,6 +134,7 @@ impl FileDialog {
             suggested: !name.is_empty(),
             extensions: Vec::new(),
             type_label: None,
+            icon: FileIcon::default(),
             current: None,
             hidden: false,
             error: None,
@@ -142,6 +162,12 @@ impl FileDialog {
     /// Text of the "File type" box. Without it the extensions are listed.
     pub fn type_label(mut self, label: &str) -> Self {
         self.type_label = Some(label.to_string());
+        self
+    }
+
+    /// The picture in front of the files, a document unless set.
+    pub fn icon(mut self, icon: FileIcon) -> Self {
+        self.icon = icon;
         self
     }
 
@@ -528,9 +554,9 @@ impl FileDialog {
         for (row, entry) in self.entries.iter().enumerate().skip(self.top).take(ROWS) {
             let y = LIST.y + 2 + (row - self.top) as i32 * ROW;
             if entry.dir {
-                c.folder(LIST.x + 5, y + 2);
+                c.art(LIST.x + 5, y + 3, &ruztpi_icons::FOLDER);
             } else {
-                c.document(LIST.x + 7, y + 1);
+                c.art(LIST.x + 5, y, self.icon.art());
             }
             let size = if entry.dir { String::new() } else { human(entry.size) };
             let size_width = f.width(&size);

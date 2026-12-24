@@ -48,7 +48,12 @@ version = "0.1.0"
 dependencies = [
  "ab_glyph",
  "memmap2",
+ "ruztpi-icons",
 ]
+
+[[package]]
+name = "ruztpi-icons"
+version = "0.1.0"
 
 [[package]]
 name = "ttf-parser"
