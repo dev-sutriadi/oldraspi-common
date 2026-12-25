@@ -10,7 +10,7 @@ tombol X11 serta posisi mouse, sehingga aplikasi mana pun bisa menampilkannya.
 
 ```toml
 [dependencies]
-ruztpi-dialog = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.7.0" }
+ruztpi-dialog = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.8.0" }
 ```
 
 ```rust
@@ -67,7 +67,9 @@ if let PasswordOutcome::Accept(password) = dialog.key(0xff0d, false) {
 }
 ```
 
-`Secret` tidak bisa dicetak atau disalin, dan dihapus dari memori saat dibuang. Kirim hanya lewat
+`Secret` tidak bisa dicetak atau disalin, dan dihapus dari memori saat dibuang.
+Bila `dialog.remember()` benar, aplikasi boleh menyimpan `Secret` itu di memori (tidak pernah ke berkas)
+selama terbuka, dan membuangnya begitu sudo menolak. Kirim hanya lewat
 masukan standar, jangan lewat argumen, variabel lingkungan, atau log.
 
 ## ruztpi-ui
@@ -101,7 +103,7 @@ Ikon 16x16 yang digambar langsung sebagai teks (satu karakter satu piksel): fold
 dan tombol toolbar. Tanpa berkas gambar dan tanpa dependensi.
 
 ```toml
-ruztpi-icons = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.7.0" }
+ruztpi-icons = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.8.0" }
 ```
 
 Gambar dengan memberi warna tiap karakter lewat `ruztpi_icons::color`; spasi transparan.

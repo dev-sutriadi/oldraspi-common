@@ -15,7 +15,7 @@
 //! # Ok::<(), std::io::Error>(())
 //! ```
 
-use ruztpi_icons::{color, KEY};
+use ruztpi_icons::{color, CHECK, KEY};
 use ruztpi_text::t;
 use ruztpi_ui::draw::{button, Canvas, Fonts, Rect, DARK, FACE, LIGHT};
 use std::{io, path::Path, process::Command};
@@ -117,6 +117,7 @@ const LINE: i32 = 18;
 pub struct PasswordDialog {
     lines: Vec<String>,
     typed: Secret,
+    remember: bool,
     held: Option<usize>,
     canvas: Canvas,
     fonts: Fonts,
@@ -137,10 +138,11 @@ impl PasswordDialog {
         let mut fonts = Fonts::load();
         let lines: Vec<String> =
             texts.iter().flat_map(|s| fonts.wrap(s, PASSWORD_WIDTH - TEXT_X - 16)).collect();
-        let height = 16 + lines.len() as i32 * LINE + 8 + 22 + 16 + BUTTON.1 + 12;
+        let height = 16 + lines.len() as i32 * LINE + 8 + 22 + 8 + 16 + 16 + BUTTON.1 + 12;
         PasswordDialog {
             lines,
             typed: Secret::new(),
+            remember: false,
             held: None,
             canvas: Canvas::new(PASSWORD_WIDTH, height),
             fonts,
@@ -163,6 +165,17 @@ impl PasswordDialog {
 
     fn field(&self) -> Rect {
         Rect::new(TEXT_X, 16 + self.lines.len() as i32 * LINE + 8, PASSWORD_WIDTH - TEXT_X - 16, 22)
+    }
+
+    /// The "remember while open" box was ticked. The application then keeps the accepted
+    /// [`Secret`] in memory, never on disk, and drops it as soon as sudo refuses it.
+    pub fn remember(&self) -> bool {
+        self.remember
+    }
+
+    fn check_rect(&self) -> Rect {
+        let f = self.field();
+        Rect::new(f.x, f.y + f.h + 8, f.w, 16)
     }
 
     fn rect(&self, i: usize) -> Rect {
@@ -213,6 +226,9 @@ impl PasswordDialog {
     /// The left button went down.
     pub fn press(&mut self, x: i32, y: i32) {
         self.held = self.at(x, y);
+        if self.check_rect().contains(x, y) {
+            self.remember = !self.remember;
+        }
     }
 
     /// The left button went up.
@@ -251,6 +267,13 @@ impl PasswordDialog {
         self.fonts.text(&mut self.canvas, field.x + 6, field.y + 4, &shown, DARK);
         let caret = field.x + 6 + self.fonts.width(&shown);
         self.canvas.fill(Rect::new(caret, field.y + 4, 1, 14), DARK);
+        let r = self.check_rect();
+        let square = Rect::new(r.x, r.y + 2, 13, 13);
+        self.canvas.field(square, LIGHT);
+        if self.remember {
+            self.canvas.art(square.x + 3, square.y + 3, &CHECK, color);
+        }
+        self.fonts.text(&mut self.canvas, r.x + 20, r.y + 1, t("password.remember"), DARK);
         for (i, label) in [t("button.ok"), t("button.cancel")].into_iter().enumerate() {
             let r = self.rect(i);
             button(&mut self.canvas, &mut self.fonts, r, label, self.held == Some(i));
@@ -307,6 +330,10 @@ mod tests {
         let outcome = d.release(x, y);
         assert_eq!(format!("{outcome:?}"), "Accept(Secret(..))");
         assert_eq!(sent(outcome), b"hush\n");
+        assert!(!d.remember(), "off unless ticked");
+        let r = d.check_rect();
+        d.press(r.x + 4, r.y + 4);
+        assert!(d.remember());
         let c = sudo(Path::new("/bin/x"));
         assert_eq!(c.get_args().collect::<Vec<_>>(), ["-k", "-S", "-p", "", "--", "/bin/x"]);
     }

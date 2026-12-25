@@ -179,3 +179,4 @@ color.name.white = Putih
 password.title = Kata sandi
 password.prompt = Perubahan ini memerlukan hak administrator. Masukkan kata sandi Anda (sudo):
 password.wrong = Kata sandi salah.
+password.remember = Ingat selama aplikasi terbuka

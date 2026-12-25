@@ -179,3 +179,4 @@ color.name.white = White
 password.title = Password
 password.prompt = This change needs administrator rights. Enter your password (sudo):
 password.wrong = Wrong password.
+password.remember = Remember while open
