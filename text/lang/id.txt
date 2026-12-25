@@ -174,3 +174,8 @@ color.name.light_turquoise = Toska muda
 color.name.pale_blue = Biru pucat
 color.name.lavender = Lavendel
 color.name.white = Putih
+
+# Kata sandi admin / Administrator password
+password.title = Kata sandi
+password.prompt = Perubahan ini memerlukan hak administrator. Masukkan kata sandi Anda (sudo):
+password.wrong = Kata sandi salah.

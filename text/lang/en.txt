@@ -174,3 +174,8 @@ color.name.light_turquoise = Light Turquoise
 color.name.pale_blue = Pale Blue
 color.name.lavender = Lavender
 color.name.white = White
+
+# Kata sandi admin / Administrator password
+password.title = Password
+password.prompt = This change needs administrator rights. Enter your password (sudo):
+password.wrong = Wrong password.

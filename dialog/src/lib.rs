@@ -15,12 +15,14 @@
 
 mod color;
 mod message;
+mod password;
 
 pub use color::{
     highlight_colors, parse_hex, standard_colors, ColorDialog, ColorOutcome, ColorPalette, Pick, COLORS,
     COLOR_HEIGHT, COLOR_WIDTH,
 };
 pub use message::{Answer, MessageBox};
+pub use password::{sudo, PasswordDialog, PasswordOutcome, Secret, PASSWORD_WIDTH};
 
 use ruztpi_text::{fill, t};
 use ruztpi_ui::{

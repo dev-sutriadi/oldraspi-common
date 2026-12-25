@@ -27,6 +27,26 @@ pub const CHECK: [&str; 6] = [
     "  #    ",
 ];
 
+/// A key, for password boxes.
+pub const KEY: [&str; 16] = [
+    "                ",
+    "                ",
+    "  ####          ",
+    " #yyyy#         ",
+    "#yy##yy#        ",
+    "#y#  #y########",
+    "#y#  #yyyyyyyyy#",
+    "#yy##yy####y#y#",
+    " #yyyy#    #d#d#",
+    "  ####     # # #",
+    "                ",
+    "                ",
+    "                ",
+    "                ",
+    "                ",
+    "                ",
+];
+
 /// A folder in a file list.
 pub const FOLDER: [&str; 11] = [
     "  ####          ",
@@ -368,8 +388,8 @@ mod tests {
 
     #[test]
     fn rows_fit_in_sixteen_pixels() {
-        let all: [&[&str]; 18] = [
-            &ARCHIVE, &CHECK, &FOLDER, &PICTURE, &DOCUMENT, &OPEN, &PREVIOUS, &NEXT, &ZOOM_IN, &ZOOM_OUT, &ACTUAL, &FIT, &FIT_WIDTH, &FIT_PAGE, &FIND, &ROTATE_LEFT, &ROTATE_RIGHT, &SLIDE_SHOW,
+        let all: [&[&str]; 19] = [
+            &KEY, &ARCHIVE, &CHECK, &FOLDER, &PICTURE, &DOCUMENT, &OPEN, &PREVIOUS, &NEXT, &ZOOM_IN, &ZOOM_OUT, &ACTUAL, &FIT, &FIT_WIDTH, &FIT_PAGE, &FIND, &ROTATE_LEFT, &ROTATE_RIGHT, &SLIDE_SHOW,
         ];
         for art in all {
             assert!(art.len() <= 16 && art.iter().all(|row| row.len() <= 16));

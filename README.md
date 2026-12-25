@@ -10,7 +10,7 @@ tombol X11 serta posisi mouse, sehingga aplikasi mana pun bisa menampilkannya.
 
 ```toml
 [dependencies]
-ruztpi-dialog = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.6.0" }
+ruztpi-dialog = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.7.0" }
 ```
 
 ```rust
@@ -54,6 +54,22 @@ let mut dialog = ColorDialog::new(0xff0000);
 
 Warna berbentuk `0xRRGGBB`. `render()` mengembalikan piksel seperti dialog lain.
 
+### Kata sandi admin
+
+```rust
+use ruztpi_dialog::{sudo, PasswordDialog, PasswordOutcome};
+
+let mut dialog = PasswordDialog::new(); // PasswordDialog::wrong() setelah sudo menolak
+// jendela berukuran size(), judul title(); press, release(x, y), key(sym, ctrl), render()
+if let PasswordOutcome::Accept(password) = dialog.key(0xff0d, false) {
+    let mut child = sudo(&helper).arg("--helper").stdin(Stdio::piped()).spawn()?;
+    password.send(&mut child.stdin.take().unwrap())?;
+}
+```
+
+`Secret` tidak bisa dicetak atau disalin, dan dihapus dari memori saat dibuang. Kirim hanya lewat
+masukan standar, jangan lewat argumen, variabel lingkungan, atau log.
+
 ## ruztpi-ui
 
 Tema (warna dan bingkai klasik), font, tombol, scrollbar, tab, serta menu bar, toolbar, dan bilah status.
@@ -85,7 +101,7 @@ Ikon 16x16 yang digambar langsung sebagai teks (satu karakter satu piksel): fold
 dan tombol toolbar. Tanpa berkas gambar dan tanpa dependensi.
 
 ```toml
-ruztpi-icons = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.6.0" }
+ruztpi-icons = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.7.0" }
 ```
 
 Gambar dengan memberi warna tiap karakter lewat `ruztpi_icons::color`; spasi transparan.
