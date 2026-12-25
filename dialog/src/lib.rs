@@ -102,6 +102,8 @@ pub struct FileDialog {
     selected: Option<usize>,
     top: usize,
     name: String,
+    /// Where typing goes, as a byte index into `name`.
+    cursor: usize,
     /// The suggested name is still untouched, so typing replaces it.
     suggested: bool,
     /// Lower case, without the dot. Empty lists every file.
@@ -145,6 +147,7 @@ impl FileDialog {
             selected: None,
             top: 0,
             name: String::new(),
+            cursor: 0,
             suggested: !name.is_empty(),
             extensions: Vec::new(),
             type_label: None,
@@ -161,8 +164,14 @@ impl FileDialog {
         if !d.enter(dir) {
             d.enter(Path::new("/"));
         }
-        d.name = name.to_string();
+        d.set_name(name.to_string());
         d
+    }
+
+    /// Puts a whole name in the field, with the cursor after it.
+    fn set_name(&mut self, name: String) {
+        self.cursor = name.len();
+        self.name = name;
     }
 
     /// A dialog that picks a folder, starting in `dir`. Only folders are listed. Enter and a
@@ -298,7 +307,7 @@ impl FileDialog {
         self.dir = dir;
         self.top = 0;
         if !self.save {
-            self.name.clear();
+            self.set_name(String::new());
         }
         self.error = None;
         self.reveal();
@@ -321,9 +330,10 @@ impl FileDialog {
         let Some(entry) = self.entries.get(i) else { return };
         let entry_is_dir = entry.dir;
         if !entry.dir {
-            self.name = entry.name.clone();
+            let name = entry.name.clone();
+            self.set_name(name);
         } else if !self.save {
-            self.name.clear();
+            self.set_name(String::new());
         }
         self.suggested = false;
         self.selected = Some(i);
@@ -338,11 +348,12 @@ impl FileDialog {
 
     /// What the name field says about the marked files.
     fn summarize(&mut self) {
-        self.name = match self.marked.len() {
+        let name = match self.marked.len() {
             0 => String::new(),
             1 => self.marked.first().map(|&i| self.entries[i].name.clone()).unwrap_or_default(),
             n => fill(t("dialog.files_selected"), &[&n.to_string()]),
         };
+        self.set_name(name);
     }
 
     /// Ctrl+click adds or removes a file; Shift+click takes the range from the last plain click.
@@ -424,7 +435,7 @@ impl FileDialog {
             _ => self.typed_path(typed),
         };
         if path.is_dir() {
-            self.name.clear();
+            self.set_name(String::new());
             self.enter(&path);
         } else if !self.save {
             if path.is_file() {
@@ -435,7 +446,7 @@ impl FileDialog {
                 if !typed.is_empty() && e.name.to_lowercase().starts_with(&typed.to_lowercase()) {
                     let path = self.dir.join(&e.name);
                     if e.dir {
-                        self.name.clear();
+                        self.set_name(String::new());
                         self.enter(&path);
                         return Outcome::Stay;
                     }
@@ -492,6 +503,19 @@ impl FileDialog {
             0xff0d => return self.accept(),
             // Alt+Up, for applications that pass Alt as Ctrl.
             0xff52 if ctrl => self.up(),
+            // In a Save dialog these belong to the name being written.
+            0xff50 if self.save => self.move_to(0),
+            0xff57 if self.save => self.move_to(self.name.len()),
+            0xff51 => self.move_to(self.name[..self.cursor].char_indices().next_back().map_or(0, |c| c.0)),
+            0xff53 => self.move_to(self.cursor + self.name[self.cursor..].chars().next().map_or(0, char::len_utf8)),
+            // Delete.
+            0xffff => {
+                self.suggested = false;
+                if self.cursor < self.name.len() {
+                    self.name.remove(self.cursor);
+                    self.typed();
+                }
+            }
             0xff52 => self.select(at.map_or(0, |i| i.saturating_sub(1))),
             0xff54 => self.select(at.map_or(0, |i| (i + 1).min(last))),
             0xff55 => self.select(at.map_or(0, |i| i.saturating_sub(ROWS - 1))),
@@ -502,9 +526,10 @@ impl FileDialog {
             0xff08 => {
                 self.suggested = false;
                 if ctrl {
-                    self.name.clear();
-                } else {
-                    self.name.pop();
+                    self.set_name(String::new());
+                } else if let Some((i, _)) = self.name[..self.cursor].char_indices().next_back() {
+                    self.name.remove(i);
+                    self.cursor = i;
                 }
                 self.typed();
             }
@@ -514,7 +539,7 @@ impl FileDialog {
                 self.refresh();
             }
             0x75 | 0x55 if ctrl => {
-                self.name.clear();
+                self.set_name(String::new());
                 self.typed();
             }
             0x61 | 0x41 if ctrl && self.multiple => {
@@ -532,12 +557,13 @@ impl FileDialog {
                 };
                 if let Some(c) = c {
                     if self.marked.len() > 1 {
-                        self.name.clear();
+                        self.set_name(String::new());
                     }
                     if std::mem::take(&mut self.suggested) {
-                        self.name.clear();
+                        self.set_name(String::new());
                     }
-                    self.name.push(c);
+                    self.name.insert(self.cursor, c);
+                    self.cursor += c.len_utf8();
                     self.typed();
                 }
             }
@@ -550,13 +576,44 @@ impl FileDialog {
         let Some(entry) = self.selected.and_then(|i| self.entries.get(i)) else { return };
         if entry.dir {
             let dir = self.dir.join(&entry.name);
-            self.name.clear();
+            self.set_name(String::new());
             self.selected = None;
             self.enter(&dir);
         } else {
-            self.name = entry.name.clone();
+            let name = entry.name.clone();
+            self.set_name(name);
         }
         self.suggested = false;
+    }
+
+    fn move_to(&mut self, cursor: usize) {
+        self.cursor = cursor;
+        self.suggested = false;
+    }
+
+    /// The first character shown, so that the cursor stays inside the name box.
+    fn name_start(&mut self) -> usize {
+        let mut start = 0;
+        while self.fonts.width(&self.name[start..self.cursor]) > NAME.w - 14 {
+            start += self.name[start..].chars().next().map_or(1, char::len_utf8);
+        }
+        start
+    }
+
+    /// Puts the cursor between the two characters nearest to the pointer.
+    fn point_at(&mut self, x: i32) {
+        let start = self.name_start();
+        let mut left = NAME.x + 6;
+        let mut cursor = start;
+        for c in self.name[start..].chars() {
+            let width = self.fonts.width(c.encode_utf8(&mut [0; 4]));
+            if x < left + width / 2 || left + width > NAME.x + NAME.w - 6 {
+                break;
+            }
+            left += width;
+            cursor += c.len_utf8();
+        }
+        self.move_to(cursor);
     }
 
     /// After typing, selects the first entry that starts with the name.
@@ -600,6 +657,8 @@ impl FileDialog {
         if let Some((bar, part)) = self.scroll_bar().and_then(|b| b.hit(x, y).map(|p| (b, p))) {
             self.bar = Some((part, bar.grab(x, y)));
             self.top = bar.stepped(part, 1) as usize;
+        } else if NAME.contains(x, y) {
+            self.point_at(x);
         } else if LIST.contains(x, y) {
             let i = self.top + ((y - LIST.y - 2).max(0) / ROW) as usize;
             if i < self.entries.len() {
@@ -667,6 +726,7 @@ impl FileDialog {
 
     fn draw(&mut self) {
         let bar = self.scroll_bar();
+        let start = self.name_start();
         let (c, f) = (&mut self.canvas, &mut self.fonts);
         let held = self.held;
         c.fill(Rect::new(0, 0, WIDTH, HEIGHT), FACE);
@@ -713,12 +773,17 @@ impl FileDialog {
         let field = if self.folders { "Folder:".to_string() } else { format!("{}:", t("label.file_name")) };
         f.text(c, 10, NAME.y + 4, &field, DARK);
         c.field(NAME, LIGHT);
-        let mut name = self.name.clone();
+        let mut name = self.name[start..].to_string();
         while f.width(&name) > NAME.w - 14 {
-            name.remove(0);
+            name.pop();
         }
-        f.text(c, NAME.x + 6, NAME.y + 4, &name, DARK);
-        c.fill(Rect::new(NAME.x + 6 + f.width(&name), NAME.y + 4, 1, 14), DARK);
+        // A marked suggestion is about to be replaced by typing.
+        if self.suggested {
+            c.fill(Rect::new(NAME.x + 6, NAME.y + 3, f.width(&name), 16), HILITE);
+        }
+        f.text(c, NAME.x + 6, NAME.y + 4, &name, if self.suggested { LIGHT } else { DARK });
+        let before = f.width(&self.name[start..self.cursor]);
+        c.fill(Rect::new(NAME.x + 6 + before, NAME.y + 4, 1, 14), DARK);
         if let Some(error) = self.error {
             f.text(c, 10, TYPE.y + 4, error, 0xb8143c);
         } else {

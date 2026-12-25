@@ -148,3 +148,45 @@ fn picks_a_folder() {
     d.render();
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn edits_the_name_at_the_cursor() {
+    let root = folder("edit", &["a.txt"]);
+    let (left, right, home, end, delete, backspace) = (0xff51, 0xff53, 0xff50, 0xff57, 0xffff, 0xff08);
+    let mut d = FileDialog::save(&root, "gambar.txt").extensions(&["txt"]);
+    d.key(home, false);
+    type_text(&mut d, "my-");
+    assert_eq!(d.name, "my-gambar.txt");
+    d.key(end, false);
+    for _ in 0..4 {
+        d.key(left, false);
+    }
+    type_text(&mut d, "2");
+    d.key(left, false);
+    d.key(left, false);
+    d.key(delete, false);
+    d.key(backspace, false);
+    d.key(right, false);
+    type_text(&mut d, "é");
+    assert_eq!(d.name, "my-gamb2é.txt");
+    d.render();
+    // A click places the cursor: left of the first letter, then past the last.
+    d.press(NAME.x + 2, NAME.y + 8, false);
+    type_text(&mut d, "x");
+    d.press(NAME.x + NAME.w - 2, NAME.y + 8, false);
+    type_text(&mut d, "z");
+    assert_eq!(d.name, "xmy-gamb2é.txtz");
+    // A click keeps the suggestion instead of letting typing replace it.
+    let mut d = FileDialog::save(&root, "surat");
+    d.press(NAME.x + NAME.w - 2, NAME.y + 8, false);
+    type_text(&mut d, "2");
+    assert_eq!(d.name, "surat2");
+    // A name longer than the box scrolls with the cursor.
+    let mut d = FileDialog::save(&root, &"panjang".repeat(12));
+    d.render();
+    d.key(home, false);
+    d.render();
+    type_text(&mut d, "a");
+    assert!(d.name.starts_with("apanjang"));
+    fs::remove_dir_all(root).unwrap();
+}
