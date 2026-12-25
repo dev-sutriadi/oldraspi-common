@@ -10,7 +10,7 @@ tombol X11 serta posisi mouse, sehingga aplikasi mana pun bisa menampilkannya.
 
 ```toml
 [dependencies]
-ruztpi-dialog = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.9.0" }
+ruztpi-dialog = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.10.0" }
 ```
 
 ```rust
@@ -105,7 +105,7 @@ Ikon 16x16 yang digambar langsung sebagai teks (satu karakter satu piksel): fold
 dan tombol toolbar. Tanpa berkas gambar dan tanpa dependensi.
 
 ```toml
-ruztpi-icons = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.9.0" }
+ruztpi-icons = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.10.0" }
 ```
 
 Gambar dengan memberi warna tiap karakter lewat `ruztpi_icons::color`; spasi transparan.
@@ -113,3 +113,15 @@ Gambar dengan memberi warna tiap karakter lewat `ruztpi_icons::color`; spasi tra
 ## Aturan
 
 Versi memakai semver. Aplikasi menunjuk tag tertentu, dan tag yang sudah terbit tidak diubah.
+
+## ruztpi-field
+
+Kolom teks satu baris (kursor, seleksi, per kata, urungkan) dan papan klip X, tanpa dependensi dialog atau UI.
+Aplikasi meneruskan tombol ke `TextField::key(symbol, ctrl, shift)`, yang menjawab `Edit::{Ignored, Moved, Changed}`,
+lalu menggambar sendiri `text()`, sorotan `selection()`, dan garis kursor di `cursor()`. Posisi berupa indeks byte.
+Klik: hitung indeks dari lebar huruf lalu `move_to(indeks, shift)`; seret memakai `move_to(indeks, true)`,
+klik ganda `select_word()`. `set()` mengisi, `select_stem()` menyorot nama tanpa ekstensi.
+
+```toml
+ruztpi-field = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.10.0" }
+```

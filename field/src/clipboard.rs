@@ -82,7 +82,8 @@ fn serve(b: Board, text: String) {
     }
 }
 
-pub(crate) fn copy(text: &str) {
+/// Puts `text` on the clipboard.
+pub fn copy(text: &str) {
     if let Ok(mut local) = LOCAL.lock() {
         *local = text.to_string();
     }
@@ -117,7 +118,8 @@ fn fetch(b: &Board) -> Option<String> {
     None
 }
 
-pub(crate) fn paste() -> String {
+/// The text on the clipboard.
+pub fn paste() -> String {
     let local = || LOCAL.lock().map(|l| l.clone()).unwrap_or_default();
     let Some(b) = board() else { return local() };
     let owner = b.conn.get_selection_owner(b.clipboard).ok().and_then(|c| c.reply().ok()).map(|r| r.owner);

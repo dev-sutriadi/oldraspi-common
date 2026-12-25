@@ -1,7 +1,33 @@
-//! The text of a one-line box: cursor, selection, word steps and undo.
+//! The text of a one-line box: cursor, selection, word steps and undo, and the X clipboard.
+//!
+//! It draws nothing. An application passes key presses to [`TextField::key`], and draws
+//! [`TextField::text`] with [`TextField::selection`] highlighted and a bar at
+//! [`TextField::cursor`]. All positions are byte indices on character boundaries.
+//!
+//! ```
+//! use ruztpi_field::{Edit, TextField};
+//! let mut name = TextField::default();
+//! name.set("surat.txt".to_string());
+//! name.select_stem();
+//! assert_eq!(name.key(u32::from('a'), false, false), Edit::Changed);
+//! assert_eq!(name.text(), "a.txt");
+//! ```
+
+pub mod clipboard;
+
+/// What a key press did to the box.
+#[derive(PartialEq, Eq, Clone, Copy, Debug)]
+pub enum Edit {
+    /// Not a key for a text box, such as Enter or Escape.
+    Ignored,
+    /// The cursor or the selection may have moved; draw again.
+    Moved,
+    /// The text changed.
+    Changed,
+}
 
 #[derive(Default)]
-pub(crate) struct TextField {
+pub struct TextField {
     text: String,
     /// Where typing goes, as a byte index into `text`.
     cursor: usize,
@@ -44,6 +70,63 @@ fn word_right(s: &str, at: usize) -> usize {
 }
 
 impl TextField {
+    /// The usual keys of a text box: the X11 key symbol, shifted as typed, and whether Ctrl
+    /// and Shift are down.
+    pub fn key(&mut self, symbol: u32, ctrl: bool, shift: bool) -> Edit {
+        let changed = |yes: bool| if yes { Edit::Changed } else { Edit::Moved };
+        match symbol {
+            // Home, End and the arrows, then their keypad twins.
+            0xff50 | 0xff95 => self.move_to(0, shift),
+            0xff57 | 0xff9c => self.move_to(self.text.len(), shift),
+            0xff51 | 0xff96 => self.left(ctrl, shift),
+            0xff53 | 0xff98 => self.right(ctrl, shift),
+            0xff08 => return changed(self.backspace(ctrl)),
+            // Shift+Delete cuts, Ctrl+Insert copies and Shift+Insert pastes, the old way.
+            0xffff | 0xff9f if shift => return changed(self.cut()),
+            0xffff | 0xff9f => return changed(self.delete(ctrl)),
+            0xff63 if ctrl => self.copy(),
+            0xff63 if shift => return changed(self.paste(&clipboard::paste())),
+            0x61 | 0x41 if ctrl => self.select_all(),
+            0x63 | 0x43 if ctrl => self.copy(),
+            0x78 | 0x58 if ctrl => return changed(self.cut()),
+            0x76 | 0x56 if ctrl => return changed(self.paste(&clipboard::paste())),
+            0x75 | 0x55 if ctrl => {
+                self.clear();
+                return Edit::Changed;
+            }
+            0x7a if ctrl && !shift => return changed(self.undo()),
+            // Ctrl+Y and Ctrl+Shift+Z.
+            0x79 | 0x59 | 0x5a | 0x7a if ctrl => return changed(self.redo()),
+            _ if ctrl => return Edit::Ignored,
+            _ => {
+                // Latin-1 symbols equal their character; others carry it in the low 24 bits.
+                let c = match symbol {
+                    0x20..=0x7e | 0xa0..=0xff => char::from_u32(symbol),
+                    0x0100_0100..=0x0110_ffff => char::from_u32(symbol - 0x0100_0000),
+                    0xffaa..=0xffb9 => char::from_u32(symbol - 0xff80),
+                    _ => None,
+                };
+                let Some(c) = c else { return Edit::Ignored };
+                self.type_char(c);
+                return Edit::Changed;
+            }
+        }
+        Edit::Moved
+    }
+
+    /// Puts the selection on the clipboard.
+    pub fn copy(&self) {
+        if !self.selected().is_empty() {
+            clipboard::copy(self.selected());
+        }
+    }
+
+    /// Moves the selection to the clipboard.
+    pub fn cut(&mut self) -> bool {
+        self.copy();
+        self.remove_selection()
+    }
+
     pub fn text(&self) -> &str {
         &self.text
     }
@@ -146,7 +229,7 @@ impl TextField {
     }
 
     /// Pasted text: the first line only, without control characters.
-    pub fn paste(&mut self, text: &str) {
+    pub fn paste(&mut self, text: &str) -> bool {
         let line: String = text.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).collect();
         if !line.is_empty() {
             let (a, b) = self.selection();
@@ -154,6 +237,7 @@ impl TextField {
             self.replace(a, b, &line);
             self.typing = false;
         }
+        !line.is_empty()
     }
 
     /// Removes the selection, or from the cursor to `to`.
@@ -210,5 +294,27 @@ impl TextField {
         self.undo.push((std::mem::replace(&mut self.text, text), self.cursor));
         self.move_to(cursor, false);
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keys_edit_the_text() {
+        let mut f = TextField::default();
+        f.set("satu dua".to_string());
+        assert_eq!(f.key(0xff50, false, false), Edit::Moved);
+        assert_eq!(f.key(0xffff, true, false), Edit::Changed);
+        assert_eq!(f.text(), " dua");
+        f.key(0xff57, false, true);
+        assert_eq!(f.selected(), " dua");
+        assert_eq!(f.key(u32::from('x'), true, false), Edit::Changed);
+        assert_eq!(f.text(), "");
+        assert_eq!(f.key(u32::from('v'), true, false), Edit::Changed);
+        assert_eq!(f.text(), " dua");
+        assert_eq!(f.key(0xff0d, false, false), Edit::Ignored);
+        assert_eq!(f.key(u32::from('q'), true, false), Edit::Ignored);
     }
 }

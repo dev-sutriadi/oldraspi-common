@@ -13,9 +13,7 @@
 //! let pixels = dialog.render(); // copy into the window
 //! ```
 
-mod clipboard;
 mod color;
-mod field;
 mod message;
 mod password;
 
@@ -26,7 +24,7 @@ pub use color::{
 pub use message::{Answer, MessageBox};
 pub use password::{sudo, PasswordDialog, PasswordOutcome, Secret, PASSWORD_WIDTH};
 
-use field::TextField;
+use ruztpi_field::{Edit, TextField};
 use ruztpi_text::{fill, t};
 use ruztpi_ui::{
     draw::{button, Canvas, Fonts, Rect, DARK, FACE, HILITE, LIGHT, SHADOW},
@@ -511,71 +509,26 @@ impl FileDialog {
             0xff0d => return self.accept(),
             // Alt+Up, for applications that pass Alt as Ctrl.
             0xff52 if ctrl => self.up(),
-            // In a Save dialog, or with Shift, these belong to the name being written.
-            0xff50 if self.save || shift => self.name.move_to(0, shift),
-            0xff57 if self.save || shift => self.name.move_to(self.name.text().len(), shift),
-            0xff51 => self.name.left(ctrl, shift),
-            0xff53 => self.name.right(ctrl, shift),
-            // Shift+Delete cuts, Ctrl+Insert copies and Shift+Insert pastes, the old way.
-            0xffff if shift => self.cut(),
-            0xffff => {
-                if self.name.delete(ctrl) {
-                    self.typed();
-                }
-            }
-            0xff63 if ctrl => self.copy(),
-            0xff63 if shift => self.paste(),
             0xff52 => self.select(at.map_or(0, |i| i.saturating_sub(1))),
             0xff54 => self.select(at.map_or(0, |i| (i + 1).min(last))),
             0xff55 => self.select(at.map_or(0, |i| i.saturating_sub(ROWS - 1))),
             0xff56 => self.select(at.map_or(0, |i| (i + ROWS - 1).min(last))),
-            0xff50 => self.select(0),
-            0xff57 => self.select(last),
+            // In an Open dialog these move in the list; in a Save dialog, or with Shift, in
+            // the name being written.
+            0xff50 if !self.save && !shift => self.select(0),
+            0xff57 if !self.save && !shift => self.select(last),
             0xff08 if self.name.text().is_empty() => self.up(),
-            0xff08 => {
-                if self.name.backspace(ctrl) {
-                    self.typed();
-                }
-            }
             0xff09 => self.complete(),
             0x68 | 0x48 if ctrl => {
                 self.hidden = !self.hidden;
                 self.refresh();
             }
-            0x75 | 0x55 if ctrl => {
-                self.name.clear();
-                self.typed();
-            }
-            0x63 | 0x43 if ctrl => self.copy(),
-            0x78 | 0x58 if ctrl => self.cut(),
-            0x76 | 0x56 if ctrl => self.paste(),
-            0x7a if ctrl && !shift => {
-                if self.name.undo() {
-                    self.typed();
-                }
-            }
-            // Ctrl+Y and Ctrl+Shift+Z.
-            0x79 | 0x59 | 0x5a | 0x7a if ctrl => {
-                if self.name.redo() {
-                    self.typed();
-                }
-            }
             0x61 | 0x41 if ctrl && self.multiple => {
                 self.marked = (0..self.entries.len()).filter(|&i| !self.entries[i].dir).collect();
                 self.summarize();
             }
-            0x61 | 0x41 if ctrl => self.name.select_all(),
-            _ if ctrl => {}
             _ => {
-                // Latin-1 symbols equal their character; others carry it in the low 24 bits.
-                let c = match symbol {
-                    0x20..=0x7e | 0xa0..=0xff => char::from_u32(symbol),
-                    0x0100_0100..=0x0110_ffff => char::from_u32(symbol - 0x0100_0000),
-                    0xffaa..=0xffb9 => char::from_u32(symbol - 0xff80),
-                    _ => None,
-                };
-                if let Some(c) = c {
-                    self.name.type_char(c);
+                if self.name.key(symbol, ctrl, shift) == Edit::Changed {
                     self.typed();
                 }
             }
@@ -595,24 +548,6 @@ impl FileDialog {
             let name = entry.name.clone();
             self.name.set(name);
         }
-    }
-
-    fn copy(&mut self) {
-        if !self.name.selected().is_empty() {
-            clipboard::copy(self.name.selected());
-        }
-    }
-
-    fn cut(&mut self) {
-        self.copy();
-        if self.name.remove_selection() {
-            self.typed();
-        }
-    }
-
-    fn paste(&mut self) {
-        self.name.paste(&clipboard::paste());
-        self.typed();
     }
 
     /// The first character shown, so that the cursor stays inside the name box.

@@ -1,0 +1,9 @@
+[package]
+name = "ruztpi-field"
+version = "0.10.0"
+edition = "2021"
+license = "MIT"
+description = "The one-line text box and the X clipboard shared by the Ruztpi applications"
+
+[dependencies]
+x11rb = { version = "0.13", default-features = false }
