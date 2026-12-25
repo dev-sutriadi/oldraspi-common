@@ -156,7 +156,7 @@ fn edits_the_name_at_the_cursor() {
     let mut d = FileDialog::save(&root, "gambar.txt").extensions(&["txt"]);
     d.key(home, false);
     type_text(&mut d, "my-");
-    assert_eq!(d.name, "my-gambar.txt");
+    assert_eq!(d.name.text(), "my-gambar.txt");
     d.key(end, false);
     for _ in 0..4 {
         d.key(left, false);
@@ -168,25 +168,85 @@ fn edits_the_name_at_the_cursor() {
     d.key(backspace, false);
     d.key(right, false);
     type_text(&mut d, "é");
-    assert_eq!(d.name, "my-gamb2é.txt");
+    assert_eq!(d.name.text(), "my-gamb2é.txt");
     d.render();
     // A click places the cursor: left of the first letter, then past the last.
     d.press(NAME.x + 2, NAME.y + 8, false);
     type_text(&mut d, "x");
     d.press(NAME.x + NAME.w - 2, NAME.y + 8, false);
     type_text(&mut d, "z");
-    assert_eq!(d.name, "xmy-gamb2é.txtz");
+    assert_eq!(d.name.text(), "xmy-gamb2é.txtz");
     // A click keeps the suggestion instead of letting typing replace it.
     let mut d = FileDialog::save(&root, "surat");
     d.press(NAME.x + NAME.w - 2, NAME.y + 8, false);
     type_text(&mut d, "2");
-    assert_eq!(d.name, "surat2");
+    assert_eq!(d.name.text(), "surat2");
     // A name longer than the box scrolls with the cursor.
     let mut d = FileDialog::save(&root, &"panjang".repeat(12));
     d.render();
     d.key(home, false);
     d.render();
     type_text(&mut d, "a");
-    assert!(d.name.starts_with("apanjang"));
+    assert!(d.name.text().starts_with("apanjang"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn edits_words_selections_and_the_clipboard() {
+    let root = folder("words", &["a.txt"]);
+    let (left, right, home, end, delete, backspace) = (0xff51, 0xff53, 0xff50, 0xff57, 0xffff, 0xff08);
+    let ctrl = |d: &mut FileDialog, c: char| {
+        d.key(u32::from(c), true);
+    };
+    // Typing over a suggestion keeps its extension; undo brings it back.
+    let mut d = FileDialog::save(&root, "gambar.png");
+    type_text(&mut d, "foto baru");
+    assert_eq!(d.name.text(), "foto baru.png");
+    ctrl(&mut d, 'z');
+    assert_eq!(d.name.text(), "gambar.png");
+    ctrl(&mut d, 'y');
+    assert_eq!(d.name.text(), "foto baru.png");
+    // Whole words, both ways.
+    d.key(end, false);
+    d.key(backspace, true);
+    assert_eq!(d.name.text(), "foto baru.");
+    d.key(home, false);
+    d.key(delete, true);
+    assert_eq!(d.name.text(), " baru.");
+    d.key(end, false);
+    d.key(left, true);
+    type_text(&mut d, "x-");
+    assert_eq!(d.name.text(), " x-baru.");
+    d.key(home, false);
+    d.key(right, true);
+    d.key(delete, false);
+    assert_eq!(d.name.text(), " xbaru.");
+    // Select, copy, cut and paste.
+    ctrl(&mut d, 'a');
+    ctrl(&mut d, 'c');
+    d.key(end, false);
+    ctrl(&mut d, 'v');
+    assert_eq!(d.name.text(), " xbaru. xbaru.");
+    d.key_with(home, false, true);
+    ctrl(&mut d, 'x');
+    assert_eq!(d.name.text(), "");
+    ctrl(&mut d, 'v');
+    d.key_with(left, false, true);
+    d.key_with(left, true, true);
+    assert_eq!(d.name.selected(), "xbaru.");
+    d.key(backspace, false);
+    assert_eq!(d.name.text(), " xbaru. ");
+    // Dragging selects and a double click takes a word.
+    d.press(NAME.x + 1, NAME.y + 8, false);
+    d.motion(NAME.x + NAME.w - 2, NAME.y + 8);
+    d.release(NAME.x + NAME.w - 2, NAME.y + 8);
+    assert_eq!(d.name.selected(), " xbaru. ");
+    d.press(NAME.x + 16, NAME.y + 8, true);
+    assert_eq!(d.name.selected(), "xbaru");
+    d.render();
+    // With several files allowed, Ctrl+A still marks the files.
+    let mut d = FileDialog::open(&root).multiple();
+    ctrl(&mut d, 'a');
+    assert_eq!(d.chosen().len() + d.marked.len(), 1);
     fs::remove_dir_all(root).unwrap();
 }

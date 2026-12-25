@@ -10,7 +10,7 @@ tombol X11 serta posisi mouse, sehingga aplikasi mana pun bisa menampilkannya.
 
 ```toml
 [dependencies]
-ruztpi-dialog = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.8.1" }
+ruztpi-dialog = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.9.0" }
 ```
 
 ```rust
@@ -24,7 +24,8 @@ match dialog.key(simbol, ctrl_atau_alt) { // juga press, release, motion, wheel,
 }
 ```
 
-Yang bisa dilakukan pengguna: mengubah nama di kolomnya (klik, panah kiri/kanan, Delete, Backspace; di dialog Simpan juga
+Yang bisa dilakukan pengguna: menyunting nama (klik, seret, klik ganda, panah, Ctrl+panah per kata, Shift untuk memilih,
+Ctrl+Backspace/Ctrl+Delete hapus per kata, Ctrl+A/C/X/V/Z/Y; kirim Shift lewat `key_with`; di dialog Simpan juga
 Home/End), panah, PageUp/PageDown, Home/End, Enter, Esc, Backspace (folder induk
 bila kolom nama kosong, juga Alt+Atas), Tab (ambil pilihan), Ctrl+H (berkas tersembunyi), Ctrl+U (kosongkan nama),
 `~/` untuk folder rumah, klik ganda, dan roda mouse. Menimpa berkas yang sudah ada selalu ditanya dulu.
@@ -104,7 +105,7 @@ Ikon 16x16 yang digambar langsung sebagai teks (satu karakter satu piksel): fold
 dan tombol toolbar. Tanpa berkas gambar dan tanpa dependensi.
 
 ```toml
-ruztpi-icons = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.8.1" }
+ruztpi-icons = { git = "https://github.com/dev-sutriadi/oldraspi-common", tag = "v0.9.0" }
 ```
 
 Gambar dengan memberi warna tiap karakter lewat `ruztpi_icons::color`; spasi transparan.
