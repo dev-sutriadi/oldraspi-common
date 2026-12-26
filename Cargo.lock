@@ -96,8 +96,9 @@ dependencies = [
 
 [[package]]
 name = "ruztpi-dialog"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
+ "ruztpi-bidi",
  "ruztpi-field",
  "ruztpi-icons",
  "ruztpi-text",
@@ -106,8 +107,9 @@ dependencies = [
 
 [[package]]
 name = "ruztpi-field"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
+ "ruztpi-bidi",
  "x11rb",
 ]
 

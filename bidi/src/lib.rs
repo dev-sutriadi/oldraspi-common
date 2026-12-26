@@ -16,6 +16,14 @@ pub mod keys;
 use std::borrow::Cow;
 use unicode_bidi::{BidiInfo, Level};
 
+/// Whether the first letter of the line is from a right-to-left script, so that a text box
+/// shows its end, and its cursor, on the left.
+pub fn starts_right_to_left(s: &str) -> bool {
+    s.chars()
+        .find(|c| c.is_alphabetic())
+        .is_some_and(|c| matches!(c, '\u{590}'..='\u{8ff}' | '\u{fb1d}'..='\u{fdff}' | '\u{fe70}'..='\u{fefc}'))
+}
+
 /// Which way the line as a whole runs.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Base {

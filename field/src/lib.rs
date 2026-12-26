@@ -99,6 +99,11 @@ impl TextField {
             0x79 | 0x59 | 0x5a | 0x7a if ctrl => return changed(self.redo()),
             _ if ctrl => return Edit::Ignored,
             _ => {
+                // Arabic, Cyrillic and Greek keys; a lam-alef key types two letters.
+                if let Some(text) = ruztpi_bidi::keys::text(symbol) {
+                    text.chars().for_each(|c| self.type_char(c));
+                    return Edit::Changed;
+                }
                 // Latin-1 symbols equal their character; others carry it in the low 24 bits.
                 let c = match symbol {
                     0x20..=0x7e | 0xa0..=0xff => char::from_u32(symbol),
@@ -300,6 +305,14 @@ impl TextField {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn arabic_keys_type_arabic_and_lam_alef_two_letters() {
+        let mut f = TextField::default();
+        f.key(0x5c7, false, false);
+        f.key(0x0100_fefb, false, false);
+        assert_eq!(f.text(), "\u{627}\u{644}\u{627}");
+    }
 
     #[test]
     fn keys_edit_the_text() {
