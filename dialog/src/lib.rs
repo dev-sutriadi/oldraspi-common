@@ -563,6 +563,12 @@ impl FileDialog {
     /// Where in the text the pointer is, between the two nearest characters.
     fn index_at(&mut self, x: i32) -> usize {
         let start = self.name_start();
+        // Right-to-left text begins at its right end.
+        let x = if ruztpi_bidi::starts_right_to_left(self.name.text()) {
+            2 * (NAME.x + 6) + self.fonts.width(&self.name.text()[start..]).min(NAME.w - 12) - x
+        } else {
+            x
+        };
         let mut left = NAME.x + 6;
         let mut at = start;
         for c in self.name.text()[start..].chars() {
@@ -757,13 +763,20 @@ impl FileDialog {
         f.text(c, NAME.x + 6, NAME.y + 4, shown, DARK);
         let (a, b) = self.name.selection();
         let (a, b) = (a.clamp(start, end), b.clamp(start, end));
+        // Where a place in the text is on screen: right-to-left text runs from the right.
+        let rtl = ruztpi_bidi::starts_right_to_left(text);
+        let total = f.width(shown);
+        let mut at = |i: usize| {
+            let before = f.width(&text[start..i]);
+            NAME.x + 6 + if rtl { total - before } else { before }
+        };
+        let (left, right, caret) = (at(if rtl { b } else { a }), at(if rtl { a } else { b }), at(self.name.cursor()));
         if a < b {
-            let x = NAME.x + 6 + f.width(&text[start..a]);
-            c.fill(Rect::new(x, NAME.y + 3, f.width(&text[a..b]), 16), HILITE);
+            let x = left;
+            c.fill(Rect::new(x, NAME.y + 3, right - left, 16), HILITE);
             f.text(c, x, NAME.y + 4, &text[a..b], LIGHT);
         }
-        let before = f.width(&text[start..self.name.cursor()]);
-        c.fill(Rect::new(NAME.x + 6 + before, NAME.y + 4, 1, 14), DARK);
+        c.fill(Rect::new(caret, NAME.y + 4, 1, 14), DARK);
         if let Some(error) = self.error {
             f.text(c, 10, TYPE.y + 4, error, 0xb8143c);
         } else {
