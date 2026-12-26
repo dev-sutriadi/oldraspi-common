@@ -1,5 +1,6 @@
 //! Software canvas, classic bevels, push button and text in the Ruztpi colours.
 
+use ruztpi_bidi::{is_mark, visual};
 use ab_glyph::{Font, FontRef, Glyph, PxScale, ScaleFont};
 use std::collections::HashMap;
 
@@ -247,7 +248,7 @@ impl Fonts {
     }
 
     pub fn width(&mut self, s: &str) -> i32 {
-        s.chars().map(|c| self.glyph(c).adv).sum()
+        visual(s).chars().filter(|&c| !is_mark(c)).map(|c| self.glyph(c).adv).sum()
     }
 
     /// Shorten `s` with an ellipsis so that it fits in `max` pixels.
@@ -257,6 +258,12 @@ impl Fonts {
         }
         // In a very narrow space a few letters say more than an ellipsis.
         let dots = if max < 48 { "" } else { "..." };
+        if ruztpi_bidi::is_needed(s) {
+            // Joined letters are not as wide as the stored ones, so measure whole beginnings.
+            let mut ends = s.char_indices().map(|c| c.0).rev();
+            let end = ends.find(|&i| self.width(&format!("{}{dots}", &s[..i])) <= max).unwrap_or(0);
+            return format!("{}{dots}", &s[..end]);
+        }
         let mut left = max - self.width(dots);
         let mut out = String::new();
         for c in s.chars() {
@@ -275,6 +282,11 @@ impl Fonts {
         if self.width(s) <= max {
             return s.to_string();
         }
+        if ruztpi_bidi::is_needed(s) {
+            let mut starts = s.char_indices().map(|c| c.0).skip(1);
+            let from = starts.find(|&i| self.width(&format!("...{}", &s[i..])) <= max).unwrap_or(s.len());
+            return format!("...{}", &s[from..]);
+        }
         let mut left = max - self.width("...");
         let mut from = s.len();
         for (i, c) in s.char_indices().rev() {
@@ -291,13 +303,20 @@ impl Fonts {
     pub fn text(&mut self, c: &mut Canvas, x: i32, y: i32, s: &str, color: u32) {
         let base = y + ASCENT;
         let mut pen = x;
-        for ch in s.chars() {
+        // The width of the letter a mark goes over.
+        let mut under = 0;
+        for ch in visual(s).chars() {
             let g = self.glyph(ch);
+            // Marks are centred on their letter and take no room of their own.
+            let (left, adv) = if is_mark(ch) { ((-under - g.w) / 2 - g.left, 0) } else { (0, g.adv) };
+            if adv > 0 {
+                under = adv;
+            }
             for (i, &a) in g.data.iter().enumerate() {
                 let i = i as i32;
-                c.blend(pen + g.left + i % g.w, base + g.top + i / g.w, color, a);
+                c.blend(pen + left + g.left + i % g.w, base + g.top + i / g.w, color, a);
             }
-            pen += g.adv;
+            pen += adv;
         }
     }
 

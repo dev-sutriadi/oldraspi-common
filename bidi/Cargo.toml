@@ -1,0 +1,9 @@
+[package]
+name = "ruztpi-bidi"
+version = "0.11.0"
+edition = "2021"
+license = "MIT"
+description = "Joined Arabic letters and right-to-left order for programs that draw one character at a time"
+
+[dependencies]
+unicode-bidi = { version = "0.3", default-features = false, features = ["std", "hardcoded-data"] }

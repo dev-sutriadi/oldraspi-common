@@ -114,6 +114,14 @@ Gambar dengan memberi warna tiap karakter lewat `ruztpi_icons::color`; spasi tra
 
 Versi memakai semver. Aplikasi menunjuk tag tertentu, dan tag yang sudah terbit tidak diubah.
 
+## ruztpi-bidi
+
+Huruf Arab bersambung dan urutan kanan-ke-kiri untuk program yang menggambar huruf satu per satu. `visual(baris)`
+memberi baris siap gambar (baris tanpa huruf kanan-ke-kiri dikembalikan apa adanya), `layout(baris, Base::Auto)`
+memberi juga asal tiap huruf untuk kursor dan seleksi. `ruztpi-ui` sudah memakainya, jadi aplikasi yang menulis
+lewat `Fonts::text` tidak perlu mengubah apa pun. Belum ditangani: kursor di kolom teks, dan huruf tanpa bentuk
+sambung di DejaVu (misalnya ڠ Pegon).
+
 ## ruztpi-field
 
 Kolom teks satu baris (kursor, seleksi, per kata, urungkan) dan papan klip X, tanpa dependensi dialog atau UI.
