@@ -11,6 +11,8 @@
 //! assert_eq!(ruztpi_bidi::visual("باب"), "\u{fe8f}\u{fe8e}\u{fe91}");
 //! ```
 
+pub mod keys;
+
 use std::borrow::Cow;
 use unicode_bidi::{BidiInfo, Level};
 
