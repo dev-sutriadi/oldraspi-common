@@ -118,6 +118,8 @@ pub struct PasswordDialog {
     lines: Vec<String>,
     typed: Secret,
     remember: bool,
+    /// Without the "remember" box.
+    once: bool,
     held: Option<usize>,
     canvas: Canvas,
     fonts: Fonts,
@@ -143,6 +145,7 @@ impl PasswordDialog {
             lines,
             typed: Secret::new(),
             remember: false,
+            once: false,
             held: None,
             canvas: Canvas::new(PASSWORD_WIDTH, height),
             fonts,
@@ -152,6 +155,16 @@ impl PasswordDialog {
     /// The same question after sudo refused the password.
     pub fn wrong() -> Self {
         Self::with_lines(&[t("password.wrong"), t("password.prompt")])
+    }
+
+    /// Leaves out the "remember while open" box, for a program that needs the password only once.
+    pub fn once(mut self) -> Self {
+        if !self.once {
+            self.once = true;
+            let (w, h) = self.size();
+            self.canvas = Canvas::new(w, h - 24);
+        }
+        self
     }
 
     pub fn title(&self) -> &'static str {
@@ -226,7 +239,7 @@ impl PasswordDialog {
     /// The left button went down.
     pub fn press(&mut self, x: i32, y: i32) {
         self.held = self.at(x, y);
-        if self.check_rect().contains(x, y) {
+        if !self.once && self.check_rect().contains(x, y) {
             self.remember = !self.remember;
         }
     }
@@ -267,13 +280,15 @@ impl PasswordDialog {
         self.fonts.text(&mut self.canvas, field.x + 6, field.y + 4, &shown, DARK);
         let caret = field.x + 6 + self.fonts.width(&shown);
         self.canvas.fill(Rect::new(caret, field.y + 4, 1, 14), DARK);
-        let r = self.check_rect();
-        let square = Rect::new(r.x, r.y + 2, 13, 13);
-        self.canvas.field(square, LIGHT);
-        if self.remember {
-            self.canvas.art(square.x + 3, square.y + 3, &CHECK, color);
+        if !self.once {
+            let r = self.check_rect();
+            let square = Rect::new(r.x, r.y + 2, 13, 13);
+            self.canvas.field(square, LIGHT);
+            if self.remember {
+                self.canvas.art(square.x + 3, square.y + 3, &CHECK, color);
+            }
+            self.fonts.text(&mut self.canvas, r.x + 20, r.y + 1, t("password.remember"), DARK);
         }
-        self.fonts.text(&mut self.canvas, r.x + 20, r.y + 1, t("password.remember"), DARK);
         for (i, label) in [t("button.ok"), t("button.cancel")].into_iter().enumerate() {
             let r = self.rect(i);
             button(&mut self.canvas, &mut self.fonts, r, label, self.held == Some(i));
@@ -319,6 +334,19 @@ mod tests {
         typed(&mut d, &"x".repeat(600));
         assert_eq!(d.typed.0.len(), MAX);
         assert_eq!(d.typed.0.capacity(), MAX, "the buffer never moved");
+    }
+
+    #[test]
+    fn asking_once_has_no_remember_box() {
+        let mut d = PasswordDialog::new();
+        let full = d.size().1;
+        let r = d.check_rect();
+        d = d.once().once();
+        assert_eq!(d.size().1, full - 24);
+        d.press(r.x + 4, r.y + 4);
+        assert!(!d.remember());
+        assert!(d.rect(0).y >= d.field().y + d.field().h, "the buttons stay below the field");
+        d.render();
     }
 
     #[test]

@@ -62,6 +62,7 @@ Warna berbentuk `0xRRGGBB`. `render()` mengembalikan piksel seperti dialog lain.
 use ruztpi_dialog::{sudo, PasswordDialog, PasswordOutcome};
 
 let mut dialog = PasswordDialog::new(); // PasswordDialog::wrong() setelah sudo menolak
+// .once() menghilangkan centang "ingat", untuk program yang hanya sekali meminta
 // jendela berukuran size(), judul title(); press, release(x, y), key(sym, ctrl), render()
 if let PasswordOutcome::Accept(password) = dialog.key(0xff0d, false) {
     let mut child = sudo(&helper).arg("--helper").stdin(Stdio::piped()).spawn()?;
